@@ -244,18 +244,22 @@ npx wrangler preview base-config secret put STUDIO_ALLOWED_EMAILS
 │   └── cli.ts                      # Portable `docs-cli` CLI (upload, status, delete, list)
 ├── src/
 │   ├── components/
-│   │   ├── AccessGateCard.tsx      # Portfolio email & passcode gate UI (ready for #4 auth)
-│   │   ├── CodeCard.tsx            # Portfolio code viewer built on shadcn CodeBlock primitives
-│   │   ├── DocPreview.tsx          # Doc / deck / canvas / asset viewers + Command & presentation HUD
-│   │   ├── MarkdownRenderer.tsx    # Editorial Markdown (remark-gfm, rehype-slug, rehype-highlight)
-│   │   ├── ReaderSettingsRows.tsx  # Shared reader/portal font, size, theme & sound settings rows
-│   │   ├── StudioCommandBar.tsx    # Top-expanding shadcn Command (cmdk) ⌘K dock & workspace actions
-│   │   ├── StudioTree.tsx          # Collapsible folder tree rail (shadcn Sheet on mobile)
-│   │   ├── VernierScrollbar.tsx    # Desktop vernier ruler & mobile/tablet top scroll progress bar
+│   │   ├── AccessGateCard.tsx      # 0px email & passcode gate UI (ready for #1 auth)
+│   │   ├── CodeCard.tsx            # 0px code viewer built on shadcn CodeBlock primitives
+│   │   ├── DocPreview.tsx          # Doc / deck / canvas / asset viewers + Command & fullscreen HUD
+│   │   ├── FigureLightbox.tsx      # Click-to-zoom figure Lightbox with TextScramble serif caption
+│   │   ├── MarkdownRenderer.tsx    # Editorial Markdown (Commissioner prose, EB Garamond headings, figures)
+│   │   ├── PortalDocCard.tsx       # 16:9 Portal card with 1px 8×8 Bayer live-preview bit-mask
+│   │   ├── RasterWordmark.tsx      # 3px 1-bit pixel-hole Documents wordmark
+│   │   ├── ReaderSettingsRows.tsx  # Shared reader width, size, theme & sound settings rows
+│   │   ├── StudioCommandBar.tsx    # Top-expanding 0px Command (cmdk) ⌘K dock & workspace actions
+│   │   ├── StudioCoverPreview.tsx  # Type-aware live miniature inspector covers (Doc/Deck/Canvas/Asset)
+│   │   ├── StudioTree.tsx          # Collapsible 0px folder tree rail (Sheet on mobile)
+│   │   ├── VernierScrollbar.tsx    # Desktop vernier ruler (>= 1024px) & mobile 2px bar + 44×44px outline button
 │   │   ├── ViewTracker.tsx         # Hide/unload-only active reading time beacon
 │   │   ├── NotFound.tsx
 │   │   ├── DefaultCatchBoundary.tsx
-│   │   └── ui/                     # shadcn/ui primitives (Button, Badge, Command, Drawer, Sheet, Select, Popover, Dialog, Tabs, CodeBlock, Input, Switch, Tooltip) & pixelarticons wrappers
+│   │   └── ui/                     # Strict 0px primitives (Button, Badge, BlockCursor, TextMorph, TextScramble, Command, Drawer, Sheet, Select, Popover, Dialog, Tabs, CodeBlock, Input, Switch, Tooltip) & pixelarticons wrappers
 │   ├── hooks/
 │   │   └── use-sound.ts            # soundcn Web Audio hook (used for docs-only reader sounds)
 │   ├── sounds/                     # soundcn audio assets & click-wheel Web Audio synth
@@ -265,8 +269,9 @@ npx wrangler preview base-config secret put STUDIO_ALLOWED_EMAILS
 │   │   └── schema.ts               # Drizzle tables: docs, page_views
 │   ├── lib/
 │   │   ├── analytics.ts            # Bot filtering, viewer hashing, duration clamping/formatting
+│   │   ├── bayer-bitmask.ts        # 1px 8×8 Bayer ordered-dither & miniature scene renderer
 │   │   ├── d1-docs.ts              # Drizzle D1 metadata & analytics queries
-│   │   ├── doc-sounds.ts           # Docs-only soundcn triggers & persisted preference
+│   │   ├── doc-sounds.ts           # Docs soundcn triggers (incl. drop-003 Lightbox zoom) & preference
 │   │   ├── doc-tree.ts             # Pure folder-tree builder, multi-facet filters & sorting
 │   │   ├── docs.ts                 # Shared types, parsers, slug & asset path validators
 │   │   ├── docs.server.ts          # Dev/R2/D1 server facade (D1 authoritative for status)
@@ -274,6 +279,7 @@ npx wrangler preview base-config secret put STUDIO_ALLOWED_EMAILS
 │   │   ├── markdown.ts             # Heading section extraction, read time & code meta helpers
 │   │   ├── publish.node.ts         # Upload/status/delete planner, safety filters & SQL builders
 │   │   ├── r2-docs.ts              # R2 doc lookup, listing & /raw/$ asset resolution
+│   │   ├── reader-prefs.ts         # Persisted Normal/Wide width & font-size delta hooks
 │   │   ├── sound-engine.ts         # soundcn Web Audio decoder/playback engine
 │   │   ├── sound-types.ts          # soundcn TypeScript types
 │   │   ├── studio-auth.ts          # Cloudflare Access RS256 JWKS verification (jose)
@@ -315,7 +321,7 @@ npx wrangler preview base-config secret put STUDIO_ALLOWED_EMAILS
 - [x] Cloudflare D1 metadata store (Drizzle ORM) and privacy-conscious viewer analytics (#3)
 - [ ] Passcode & email-gated document access (#4)
 - [x] Publish CLI (`docs-cli`) from local docs to R2 & D1 (#5)
-- [x] Portfolio design system across Docs reader, Studio workspace, public index & gate UI (#19)
+- [x] Docs App v44 design system (`Portfolio Swiss × Reading Studio`) across Portal, Markdown reader, Studio workspace & gate UI (#3)
 - [ ] Taste canvas local comment & refinement loop in `/studio` (#6)
 
 ## License
