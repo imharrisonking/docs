@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   __resetSoundEngineForTests,
   decodeAudioData,
+  installAudioUnlock,
   playSound,
   unlockAudioEngine,
 } from '~/lib/sound-engine'
@@ -141,41 +142,74 @@ describe('sound-engine', () => {
     await expect(promise).rejects.toThrow('AudioContext blocked')
   })
 
-  it('falls back to HTMLAudioElement when Web Audio decodeAudioData fails', async () => {
-    unlockAudioEngine()
-    fakeCtx.decodeAudioData.mockRejectedValueOnce(new Error('EncodingError'))
-
-    const playMock = vi.fn().mockResolvedValue(undefined)
+  it('reuses a gesture-primed HTMLAudioElement when Web Audio decodeAudioData fails outside a gesture', async () => {
+    let inUserGesture = false
+    const audiblePlays: Array<{
+      src: string
+      volume: number
+      playbackRate: number
+    }> = []
     const pauseMock = vi.fn()
-    const created: Array<{ src: string; volume: number; playbackRate: number }> =
-      []
+    const created: FakeAudio[] = []
+
     class FakeAudio {
       src: string
+      preload = ''
+      muted = false
       volume = 1
       playbackRate = 1
       currentTime = 0
       onended: (() => void) | null = null
-      play = playMock
+      unlocked = false
       pause = pauseMock
       constructor(src: string) {
         this.src = src
         created.push(this)
       }
+      play = vi.fn(() => {
+        // Mirror Safari: an Audio element may only start outside a gesture if
+        // this exact instance was already unlocked inside a prior user gesture.
+        if (!inUserGesture && !this.unlocked) {
+          return Promise.reject(new Error('NotAllowedError'))
+        }
+        this.unlocked = true
+        if (!this.muted) {
+          audiblePlays.push({
+            src: this.src,
+            volume: this.volume,
+            playbackRate: this.playbackRate,
+          })
+        }
+        return Promise.resolve()
+      })
     }
     vi.stubGlobal('Audio', FakeAudio)
 
+    // Simulate Safari rejecting Web Audio decodeAudioData for this asset both
+    // during gesture preload and during subsequent playback.
+    fakeCtx.decodeAudioData.mockRejectedValue(new Error('EncodingError'))
+
+    // Register URI and run unlockAudioEngine inside a simulated user gesture.
+    installAudioUnlock([TINY_WAV_URI])
+    inUserGesture = true
+    unlockAudioEngine()
+    inUserGesture = false
+    await Promise.resolve()
+
+    // Trigger playback asynchronously outside a user gesture.
     const playback = await playSound(TINY_WAV_URI, {
       volume: 0.4,
       playbackRate: 1.34,
     })
+
+    // Must reuse the single gesture-primed element rather than creating a fresh unblessed one.
     expect(created).toHaveLength(1)
-    expect(created[0]?.src).toBe(TINY_WAV_URI)
-    expect(created[0]?.volume).toBeCloseTo(0.4)
-    expect(created[0]?.playbackRate).toBeCloseTo(1.34)
-    expect(playMock).toHaveBeenCalledTimes(1)
+    expect(audiblePlays).toEqual([
+      { src: TINY_WAV_URI, volume: 0.4, playbackRate: 1.34 },
+    ])
 
     playback.stop()
-    expect(pauseMock).toHaveBeenCalledTimes(1)
+    expect(pauseMock).toHaveBeenCalled()
   })
 
   it('stores valid RIFF and data chunk sizes in click-soft.ts WAV header', () => {

@@ -4,6 +4,8 @@ let audioContext: AudioContext | null = null
 const bufferCache = new Map<string, AudioBuffer>()
 const pendingDecodes = new Map<string, Promise<AudioBuffer>>()
 const registeredPreloadUris = new Set<string>()
+const reusableAudioCache = new Map<string, HTMLAudioElement>()
+const primedAudioUris = new Set<string>()
 let unlockListenersInstalled = false
 let hasPlayedSilentUnlock = false
 
@@ -94,13 +96,64 @@ function playSilentUnlockBuffer(ctx: AudioContext): void {
   }
 }
 
+function getReusableAudioElement(dataUri: string): HTMLAudioElement | null {
+  if (typeof Audio === 'undefined') return null
+  let audio = reusableAudioCache.get(dataUri)
+  if (!audio) {
+    audio = new Audio(dataUri)
+    audio.preload = 'auto'
+    reusableAudioCache.set(dataUri, audio)
+  }
+  return audio
+}
+
+function primeReusableAudioElements(dataUris: Iterable<string>): void {
+  if (typeof Audio === 'undefined') return
+  for (const uri of dataUris) {
+    if (primedAudioUris.has(uri)) continue
+    const audio = getReusableAudioElement(uri)
+    if (!audio) continue
+    try {
+      audio.muted = true
+      const playPromise = audio.play()
+      if (playPromise && typeof playPromise.then === 'function') {
+        void playPromise
+          .then(() => {
+            primedAudioUris.add(uri)
+            try {
+              audio.pause()
+              audio.currentTime = 0
+            } catch {
+              // Ignore pause errors.
+            }
+            audio.muted = false
+          })
+          .catch(() => {
+            audio.muted = false
+          })
+      } else {
+        primedAudioUris.add(uri)
+        audio.pause()
+        audio.currentTime = 0
+        audio.muted = false
+      }
+    } catch {
+      audio.muted = false
+    }
+  }
+}
+
 /**
  * Synchronously unlocks Web Audio inside a real user gesture (`pointerdown`,
- * `mousedown`, `mouseup`, `touchstart`, `touchend`, `keydown`, `click`) and
- * pre-decodes all registered UI sounds so subsequent clicks (and async
- * clipboard handlers) play with 0ms latency across Chrome, Safari, and Firefox.
+ * `mousedown`, `mouseup`, `touchstart`, `touchend`, `keydown`, `click`),
+ * primes reusable HTMLAudioElements for Safari fallback, and pre-decodes all
+ * registered UI sounds so subsequent clicks (and async clipboard handlers) play
+ * with 0ms latency across Chrome, Safari, and Firefox.
  */
 export function unlockAudioEngine(): void {
+  if (registeredPreloadUris.size > 0) {
+    primeReusableAudioElements(registeredPreloadUris)
+  }
   if (!hasWebAudioSupport()) return
   try {
     const ctx = getAudioContext()
@@ -180,17 +233,18 @@ function playHtmlAudioFallback(
   dataUri: string,
   options: PlaySoundOptions,
 ): SoundPlayback {
-  if (typeof Audio === 'undefined') {
+  const audio = getReusableAudioElement(dataUri)
+  if (!audio) {
     return { stop: () => {} }
   }
   try {
-    const audio = new Audio(dataUri)
+    audio.pause()
+    audio.currentTime = 0
+    audio.muted = false
     audio.volume = Math.min(1, Math.max(0, options.volume ?? 1))
-    if (options.playbackRate && options.playbackRate !== 1) {
-      ;(audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch =
-        false
-      audio.playbackRate = options.playbackRate
-    }
+    ;(audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch =
+      false
+    audio.playbackRate = options.playbackRate ?? 1
     audio.onended = () => {
       options.onEnd?.()
     }
@@ -302,6 +356,8 @@ export function __resetSoundEngineForTests(): void {
   bufferCache.clear()
   pendingDecodes.clear()
   registeredPreloadUris.clear()
+  reusableAudioCache.clear()
+  primedAudioUris.clear()
   unlockListenersInstalled = false
   hasPlayedSilentUnlock = false
 }
