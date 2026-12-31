@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PixelCloseIcon } from '~/components/ui/pixel-icons'
 import { Kbd } from '~/components/ui/portfolio-primitives'
 import { TextScramble } from '~/components/ui/text-scramble'
@@ -21,11 +21,14 @@ export interface FigureLightboxProps {
  * - `10px` backdrop blur overlay
  * - `280ms` zoom-in frame (`0px` hairline border, `max-w-[780px]`)
  * - `300ms`-delayed blur-in + `TextScramble` EB Garamond `fig x.` caption
+ * - Moves focus to Close on open, traps Tab inside modal, and restores focus on close
  */
 export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
   const [renderedFigure, setRenderedFigure] = useState<LightboxFigure | null>(
     figure,
   )
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null)
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null)
   const isOpen = figure !== null
 
   useEffect(() => {
@@ -41,14 +44,36 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
 
   useEffect(() => {
     if (!isOpen) return
+    previouslyFocusedRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null
+
+    const frame = window.requestAnimationFrame(() => {
+      closeBtnRef.current?.focus()
+    })
+
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         event.preventDefault()
         onClose()
+      } else if (event.key === 'Tab') {
+        // Keep keyboard focus trapped inside the lightbox modal.
+        event.preventDefault()
+        closeBtnRef.current?.focus()
       }
     }
+
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('keydown', onKeyDown)
+      const prev = previouslyFocusedRef.current
+      previouslyFocusedRef.current = null
+      if (prev && prev.isConnected) {
+        prev.focus()
+      }
+    }
   }, [isOpen, onClose])
 
   if (!renderedFigure) return null
@@ -71,6 +96,7 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
       className={cn('lb-overlay', isOpen && 'is-open')}
     >
       <button
+        ref={closeBtnRef}
         type="button"
         onClick={onClose}
         aria-label="Close figure lightbox"

@@ -124,6 +124,8 @@ export function VernierScrollbar({
   const draggingRef = useRef(false)
   const lastHoveredTickRef = useRef<number | null>(null)
   const tickCountRef = useRef(0)
+  const sectionsRef = useRef(sections)
+  sectionsRef.current = sections
   const sectionByTickRef = useRef<Map<number, SectionBinding>>(new Map())
   const sectionBindingsRef = useRef<SectionBinding[]>([])
   const pinnedSelectionRef = useRef<{
@@ -272,10 +274,29 @@ export function VernierScrollbar({
       : count > 1
         ? Math.round(progress * (count - 1))
         : 0
-    const nextSectionId =
+
+    let nextSectionId: string | null =
       matchedBinding?.section.id ??
       sectionByTickRef.current.get(nextTick)?.section.id ??
       null
+
+    // On mobile/tablet (< 1024px) the desktop rail is hidden (clientHeight === 0),
+    // so track the active section directly from heading DOM positions.
+    if (nextSectionId === null && sectionsRef.current.length > 0) {
+      const { containerTop } = getScrollMetrics()
+      let currentId: string | null = null
+      for (const sec of sectionsRef.current) {
+        const el = document.getElementById(sec.id)
+        if (!el) continue
+        const top = el.getBoundingClientRect().top - containerTop
+        if (top <= SCROLL_OFFSET_PX + 24) {
+          currentId = sec.id
+        } else {
+          break
+        }
+      }
+      nextSectionId = currentId ?? sectionsRef.current[0]?.id ?? null
+    }
 
     setActiveTickIndex((prev) => (prev === nextTick ? prev : nextTick))
     setActiveSectionId((prev) => (prev === nextSectionId ? prev : nextSectionId))
@@ -397,9 +418,17 @@ export function VernierScrollbar({
     }
   }, [sections, scrollContainer, tickStepPx, getScrollMetrics, syncScrollImmediate])
 
-  // Close mobile floating outline sheet on outside click or Escape
+  // Focus active/first section when mobile outline opens and close on outside click or Escape
   useEffect(() => {
     if (!mobileSheetOpen) return
+    const frame = window.requestAnimationFrame(() => {
+      const sheet = mobileSheetRef.current
+      if (!sheet) return
+      const targetBtn =
+        sheet.querySelector<HTMLButtonElement>('[data-active="true"]') ??
+        sheet.querySelector<HTMLButtonElement>('button')
+      targetBtn?.focus()
+    })
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null
       if (
@@ -411,11 +440,16 @@ export function VernierScrollbar({
       setMobileSheetOpen(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMobileSheetOpen(false)
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setMobileSheetOpen(false)
+        mobileBtnRef.current?.focus()
+      }
     }
     window.addEventListener('pointerdown', onPointerDown)
     window.addEventListener('keydown', onKeyDown)
     return () => {
+      window.cancelAnimationFrame(frame)
       window.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('keydown', onKeyDown)
     }
@@ -856,54 +890,6 @@ export function VernierScrollbar({
       {/* Mobile/tablet 44×44px floating progress & outline sheet button (< 1024px) */}
       {!hidden ? (
         <div className="lg:hidden">
-          {mobileSheetOpen && sections.length > 0 ? (
-            <div
-              ref={mobileSheetRef}
-              role="dialog"
-              aria-label="Document sections"
-              className="fixed right-4 bottom-[68px] z-50 flex max-h-[60vh] w-[240px] flex-col gap-0.5 overflow-y-auto rounded-none border border-[var(--border)] bg-[var(--card)] p-1.5 shadow-[var(--popover-shadow)]"
-            >
-              <div className="px-2.5 pt-1 pb-1 font-[family-name:var(--font-ui)] text-[9px] uppercase tracking-[0.08em] text-[var(--faint)]">
-                Sections
-              </div>
-              {sections.map((section, idx) => {
-                const isActive = activeSectionId === section.id
-                return (
-                  <button
-                    key={section.id}
-                    type="button"
-                    onClick={() => {
-                      setMobileSheetOpen(false)
-                      const binding = sectionBindings.find(
-                        (b) => b.section.id === section.id,
-                      )
-                      if (binding) {
-                        jumpToBinding(binding)
-                      } else {
-                        onSelectSection?.(section)
-                        document
-                          .getElementById(section.id)
-                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                      }
-                    }}
-                    className={cn(
-                      'flex min-h-[34px] w-full cursor-pointer items-center gap-2 rounded-none px-2.5 py-1.5 text-left font-sans text-[12.5px] transition-colors',
-                      section.level === 3 && 'pl-5',
-                      isActive
-                        ? 'bg-[var(--accent-wash)] text-[var(--primary)]'
-                        : 'text-[var(--muted-foreground)] hover:bg-[var(--accent-wash)] hover:text-[var(--heading)]',
-                    )}
-                  >
-                    <span className="shrink-0 font-[family-name:var(--font-ui)] text-[9.5px] text-[var(--faint)]">
-                      {String(idx + 1).padStart(2, '0')}
-                    </span>
-                    <span className="truncate">{section.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-          ) : null}
-
           <button
             ref={mobileBtnRef}
             type="button"
@@ -927,6 +913,56 @@ export function VernierScrollbar({
           >
             {progressText}
           </button>
+
+          {mobileSheetOpen && sections.length > 0 ? (
+            <div
+              ref={mobileSheetRef}
+              role="dialog"
+              aria-label="Document sections"
+              className="fixed right-4 bottom-[68px] z-50 flex max-h-[60vh] w-[240px] flex-col gap-0.5 overflow-y-auto rounded-none border border-[var(--border)] bg-[var(--card)] p-1.5 shadow-[var(--popover-shadow)]"
+            >
+              <div className="px-2.5 pt-1 pb-1 font-[family-name:var(--font-ui)] text-[9px] uppercase tracking-[0.08em] text-[var(--faint)]">
+                Sections
+              </div>
+              {sections.map((section, idx) => {
+                const isActive = activeSectionId === section.id
+                return (
+                  <button
+                    key={section.id}
+                    type="button"
+                    data-active={isActive ? 'true' : undefined}
+                    onClick={() => {
+                      setMobileSheetOpen(false)
+                      const binding = sectionBindings.find(
+                        (b) => b.section.id === section.id,
+                      )
+                      if (binding) {
+                        jumpToBinding(binding)
+                      } else {
+                        onSelectSection?.(section)
+                        document
+                          .getElementById(section.id)
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                      }
+                    }}
+                    className={cn(
+                      'flex min-h-[34px] w-full cursor-pointer items-center gap-2 rounded-none px-2.5 py-1.5 text-left font-sans text-[12.5px] transition-colors',
+                      'focus-visible:outline-[1.5px] focus-visible:outline-offset-[-1.5px] focus-visible:outline-[var(--primary)]',
+                      section.level === 3 && 'pl-5',
+                      isActive
+                        ? 'bg-[var(--accent-wash)] text-[var(--primary)]'
+                        : 'text-[var(--muted-foreground)] hover:bg-[var(--accent-wash)] hover:text-[var(--heading)]',
+                    )}
+                  >
+                    <span className="shrink-0 font-[family-name:var(--font-ui)] text-[9.5px] text-[var(--faint)]">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="truncate">{section.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </>
