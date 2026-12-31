@@ -53,6 +53,7 @@ import {
   type DocAnalyticsSummary,
 } from '~/lib/analytics'
 import { useDocSounds, useDocSoundsPref } from '~/lib/doc-sounds'
+import { unlockAudioEngine } from '~/lib/sound-engine'
 import {
   buildDocTree,
   collectAllFolderIds,
@@ -591,6 +592,7 @@ function StudioPage() {
   )
 
   async function handleCopyValue(field: string, value: string) {
+    unlockAudioEngine()
     try {
       await navigator.clipboard.writeText(value)
       playClick()

@@ -78,26 +78,43 @@ export function preloadSounds(dataUris: Iterable<string>): void {
   }
 }
 
+function playSilentUnlockBuffer(ctx: AudioContext): void {
+  if (hasPlayedSilentUnlock) return
+  try {
+    const silent = ctx.createBuffer(1, 1, 22050)
+    const source = ctx.createBufferSource()
+    source.buffer = silent
+    source.connect(ctx.destination)
+    source.start(0)
+    if (ctx.state === 'running') {
+      hasPlayedSilentUnlock = true
+    }
+  } catch {
+    // Ignore restricted environments.
+  }
+}
+
 /**
  * Synchronously unlocks Web Audio inside a real user gesture (`pointerdown`,
- * `touchstart`, `keydown`, `click`) and pre-decodes all registered UI sounds
- * so subsequent clicks (and async clipboard handlers) play with 0ms latency.
+ * `mousedown`, `mouseup`, `touchstart`, `touchend`, `keydown`, `click`) and
+ * pre-decodes all registered UI sounds so subsequent clicks (and async
+ * clipboard handlers) play with 0ms latency across Chrome, Safari, and Firefox.
  */
 export function unlockAudioEngine(): void {
   if (!hasWebAudioSupport()) return
   try {
     const ctx = getAudioContext()
     if (ctx.state !== 'running') {
-      void ctx.resume().catch(() => {})
+      void ctx
+        .resume()
+        .then(() => {
+          if (ctx.state === 'running') {
+            playSilentUnlockBuffer(ctx)
+          }
+        })
+        .catch(() => {})
     }
-    if (!hasPlayedSilentUnlock) {
-      const silent = ctx.createBuffer(1, 1, 22050)
-      const source = ctx.createBufferSource()
-      source.buffer = silent
-      source.connect(ctx.destination)
-      source.start(0)
-      hasPlayedSilentUnlock = true
-    }
+    playSilentUnlockBuffer(ctx)
     if (registeredPreloadUris.size > 0) {
       preloadSounds(registeredPreloadUris)
     }
@@ -136,7 +153,10 @@ export function installAudioUnlock(preloadUris: ReadonlyArray<string>): void {
 
   const options: AddEventListenerOptions = { capture: true, passive: true }
   window.addEventListener('pointerdown', onUserGesture, options)
+  window.addEventListener('mousedown', onUserGesture, options)
+  window.addEventListener('mouseup', onUserGesture, options)
   window.addEventListener('touchstart', onUserGesture, options)
+  window.addEventListener('touchend', onUserGesture, options)
   window.addEventListener('keydown', onUserGesture, options)
   window.addEventListener('click', onUserGesture, options)
 }
@@ -154,6 +174,40 @@ export interface PlaySoundOptions {
 
 export interface SoundPlayback {
   stop: () => void
+}
+
+function playHtmlAudioFallback(
+  dataUri: string,
+  options: PlaySoundOptions,
+): SoundPlayback {
+  if (typeof Audio === 'undefined') {
+    return { stop: () => {} }
+  }
+  try {
+    const audio = new Audio(dataUri)
+    audio.volume = Math.min(1, Math.max(0, options.volume ?? 1))
+    if (options.playbackRate && options.playbackRate !== 1) {
+      ;(audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch =
+        false
+      audio.playbackRate = options.playbackRate
+    }
+    audio.onended = () => {
+      options.onEnd?.()
+    }
+    void audio.play()?.catch(() => {})
+    return {
+      stop: () => {
+        try {
+          audio.pause()
+          audio.currentTime = 0
+        } catch {
+          // Ignore stop errors.
+        }
+      },
+    }
+  } catch {
+    return { stop: () => {} }
+  }
 }
 
 function startBufferNode(
@@ -194,7 +248,8 @@ export function playSound(
   options: PlaySoundOptions = {},
 ): Promise<SoundPlayback> {
   if (!hasWebAudioSupport()) {
-    return Promise.resolve({ stop: () => {} })
+    if (options.requireRunning) return Promise.resolve({ stop: () => {} })
+    return Promise.resolve(playHtmlAudioFallback(dataUri, options))
   }
 
   try {
@@ -222,16 +277,20 @@ export function playSound(
         ])
         if (ctx.state !== 'running') {
           void decodePromise.catch(() => {})
-          return { stop: () => {} }
+          return playHtmlAudioFallback(dataUri, options)
         }
-        const buffer = await decodePromise
-        return startBufferNode(ctx, buffer, options)
+        try {
+          const buffer = await decodePromise
+          return startBufferNode(ctx, buffer, options)
+        } catch {
+          return playHtmlAudioFallback(dataUri, options)
+        }
       })()
     }
 
-    return decodeAudioData(dataUri).then((buffer) =>
-      startBufferNode(ctx, buffer, options),
-    )
+    return decodeAudioData(dataUri)
+      .then((buffer) => startBufferNode(ctx, buffer, options))
+      .catch(() => playHtmlAudioFallback(dataUri, options))
   } catch (error) {
     return Promise.reject(error)
   }

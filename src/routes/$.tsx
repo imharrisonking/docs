@@ -8,6 +8,7 @@ import {
   ThemeSwitch,
 } from '~/components/ui/portfolio-primitives'
 import { ViewTracker } from '~/components/ViewTracker'
+import { useDocSounds, useDocSoundsPref } from '~/lib/doc-sounds'
 import { isValidSlug } from '~/lib/docs'
 import { getDocBySlugServer } from '~/lib/docs.server'
 import { useTheme } from '~/lib/theme'
@@ -52,6 +53,8 @@ export const Route = createFileRoute('/$')({
 function DocPage() {
   const result = Route.useLoaderData()
   const { theme, setTheme } = useTheme()
+  const [soundsEnabled] = useDocSoundsPref()
+  const { playClick } = useDocSounds(soundsEnabled)
 
   if (result.kind === 'gated') {
     const variant = result.meta.status === 'email' ? 'email' : 'passcode'
@@ -62,7 +65,15 @@ function DocPage() {
         <header className="flex h-[54px] items-center justify-between border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--background)_88%,transparent)] px-4 backdrop-blur-[12px] sm:px-6">
           <BrandStarLink />
 
-          <ThemeSwitch value={theme} onChange={setTheme} size="sm" />
+          <ThemeSwitch
+            value={theme}
+            onChange={(next) => {
+              if (next === theme) return
+              setTheme(next)
+              playClick()
+            }}
+            size="sm"
+          />
         </header>
 
         <main className="flex flex-1 items-center justify-center px-5 py-12">

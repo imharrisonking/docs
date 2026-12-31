@@ -5,6 +5,7 @@ import {
   playSound,
   unlockAudioEngine,
 } from '~/lib/sound-engine'
+import { clickSoftSound } from '~/sounds/click-soft'
 
 const TINY_WAV_URI = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEA'
 
@@ -138,5 +139,60 @@ describe('sound-engine', () => {
 
     const promise = playSound(TINY_WAV_URI, { volume: 0.3 })
     await expect(promise).rejects.toThrow('AudioContext blocked')
+  })
+
+  it('falls back to HTMLAudioElement when Web Audio decodeAudioData fails', async () => {
+    unlockAudioEngine()
+    fakeCtx.decodeAudioData.mockRejectedValueOnce(new Error('EncodingError'))
+
+    const playMock = vi.fn().mockResolvedValue(undefined)
+    const pauseMock = vi.fn()
+    const created: Array<{ src: string; volume: number; playbackRate: number }> =
+      []
+    class FakeAudio {
+      src: string
+      volume = 1
+      playbackRate = 1
+      currentTime = 0
+      onended: (() => void) | null = null
+      play = playMock
+      pause = pauseMock
+      constructor(src: string) {
+        this.src = src
+        created.push(this)
+      }
+    }
+    vi.stubGlobal('Audio', FakeAudio)
+
+    const playback = await playSound(TINY_WAV_URI, {
+      volume: 0.4,
+      playbackRate: 1.34,
+    })
+    expect(created).toHaveLength(1)
+    expect(created[0]?.src).toBe(TINY_WAV_URI)
+    expect(created[0]?.volume).toBeCloseTo(0.4)
+    expect(created[0]?.playbackRate).toBeCloseTo(1.34)
+    expect(playMock).toHaveBeenCalledTimes(1)
+
+    playback.stop()
+    expect(pauseMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('stores valid RIFF and data chunk sizes in click-soft.ts WAV header', () => {
+    const base64 = clickSoftSound.dataUri.split(',')[1]
+    expect(base64).toBeTruthy()
+    const bytes = Buffer.from(base64!, 'base64')
+    expect(bytes.subarray(0, 4).toString('ascii')).toBe('RIFF')
+    expect(bytes.subarray(8, 12).toString('ascii')).toBe('WAVE')
+
+    const riffSize = bytes.readUInt32LE(4)
+    expect(riffSize).toBe(bytes.length - 8)
+    expect(riffSize).not.toBe(0xffffffff)
+
+    const dataIdx = bytes.indexOf(Buffer.from('data'))
+    expect(dataIdx).toBeGreaterThan(12)
+    const dataSize = bytes.readUInt32LE(dataIdx + 4)
+    expect(dataSize).toBe(bytes.length - (dataIdx + 8))
+    expect(dataSize).not.toBe(0xffffffff)
   })
 })
