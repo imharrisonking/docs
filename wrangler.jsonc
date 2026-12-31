@@ -1,0 +1,52 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "harrisonk-ing-docs",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "@tanstack/react-start/server-entry",
+  "preview_urls": true,
+  "r2_buckets": [
+    {
+      "binding": "DOCS_BUCKET",
+      "bucket_name": "harrisonk-ing-docs",
+      "preview_bucket_name": "harrisonk-ing-docs-preview"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DOCS_DB",
+      "database_name": "harrisonk-ing-docs-db",
+      "database_id": "b5b0955a-924a-452f-befc-a541dbde925a",
+      "preview_database_id": "62e72706-6e47-4486-b8a9-5032c4937d46",
+      "migrations_dir": "drizzle/migrations"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "docs.harrisonk.ing",
+      "custom_domain": true
+    }
+  ],
+  // Studio Access runtime config (CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD, STUDIO_ALLOWED_EMAILS)
+  // is stored as Cloudflare Worker Secrets rather than committed here:
+  //   - Production: `wrangler secret put <KEY>`
+  //   - Previews:   `wrangler preview base-config secret put <KEY>`
+  // See README.md ("Self-hosting & Cloudflare setup") for full setup steps.
+  "previews": {
+    // Dedicated preview R2 & D1 bindings isolated from production data.
+    "r2_buckets": [
+      {
+        "binding": "DOCS_BUCKET",
+        "bucket_name": "harrisonk-ing-docs-preview"
+      }
+    ],
+    "d1_databases": [
+      {
+        "binding": "DOCS_DB",
+        "database_name": "harrisonk-ing-docs-db-preview",
+        "database_id": "62e72706-6e47-4486-b8a9-5032c4937d46",
+        "migrations_dir": "drizzle/migrations"
+      }
+    ]
+  }
+}

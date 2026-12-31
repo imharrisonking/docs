@@ -1,0 +1,66 @@
+{
+  "name": "harrison-docs",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "docs-cli": "./scripts/cli.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build && tsc --noEmit",
+    "test": "vitest run",
+    "check:docs": "node scripts/check-docs.ts",
+    "docs": "node scripts/cli.ts",
+    "publish:doc": "node scripts/cli.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply DOCS_DB --local",
+    "db:migrate:preview": "wrangler d1 migrations apply DOCS_DB --remote --preview",
+    "db:migrate:remote": "wrangler d1 migrations apply DOCS_DB --remote",
+    "preview": "vite preview",
+    "deploy": "npm run build && wrangler deploy",
+    "cf-typegen": "wrangler types --env-file=.env.example"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "@fontsource/departure-mono": "^5.2.2",
+    "@fontsource/iosevka": "^5.3.1",
+    "@tailwindcss/typography": "^0.5.15",
+    "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-start": "^1.170.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "drizzle-orm": "^0.45.4",
+    "github-slugger": "^2.0.0",
+    "jose": "^6.3.1",
+    "motion": "^15.0.3",
+    "pixelarticons": "^2.4.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "rehype-slug": "^6.0.0",
+    "remark-gfm": "^4.0.1",
+    "tailwind-merge": "^3.7.3",
+    "vaul": "^1.1.2"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.29.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^22.5.4",
+    "@types/react": "^19.0.8",
+    "@types/react-dom": "^19.0.3",
+    "@vitejs/plugin-react": "^6.0.1",
+    "drizzle-kit": "^0.31.11",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.8.2",
+    "vite": "^8.0.14",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.74.0"
+  }
+}

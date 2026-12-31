@@ -1,0 +1,142 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  __resetSoundEngineForTests,
+  decodeAudioData,
+  playSound,
+  unlockAudioEngine,
+} from '~/lib/sound-engine'
+
+const TINY_WAV_URI = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEA'
+
+class FakeAudioContext {
+  state: AudioContextState = 'suspended'
+  destination = {} as AudioDestinationNode
+  resumeCalls = 0
+  decodeCalls = 0
+  startedBuffers: Array<{ buffer: AudioBuffer; volume?: number }> = []
+  allowResume = true
+
+  resume = vi.fn(async () => {
+    this.resumeCalls += 1
+    if (this.allowResume) {
+      this.state = 'running'
+    } else {
+      await new Promise(() => {})
+    }
+  })
+
+  createBuffer = vi.fn(
+    (channels: number, length: number, sampleRate: number) =>
+      ({
+        numberOfChannels: channels,
+        length,
+        sampleRate,
+        duration: length / sampleRate,
+      }) as AudioBuffer,
+  )
+
+  createBufferSource = vi.fn(() => {
+    let connectedGain: { gain: { value: number } } | null = null
+    const source = {
+      buffer: null as AudioBuffer | null,
+      playbackRate: { value: 1 },
+      onended: null as (() => void) | null,
+      connect: vi.fn((node: unknown) => {
+        if (node && typeof node === 'object' && 'gain' in node) {
+          connectedGain = node as { gain: { value: number } }
+        }
+      }),
+      start: vi.fn(() => {
+        if (source.buffer) {
+          this.startedBuffers.push({
+            buffer: source.buffer,
+            volume: connectedGain?.gain.value,
+          })
+        }
+      }),
+      stop: vi.fn(),
+    }
+    return source as unknown as AudioBufferSourceNode
+  })
+
+  createGain = vi.fn(
+    () =>
+      ({
+        gain: { value: 1 },
+        connect: vi.fn(),
+      }) as unknown as GainNode,
+  )
+
+  decodeAudioData = vi.fn(async () => {
+    this.decodeCalls += 1
+    return { duration: 0.02, length: 882 } as AudioBuffer
+  })
+}
+
+describe('sound-engine', () => {
+  let fakeCtx: FakeAudioContext
+
+  beforeEach(() => {
+    __resetSoundEngineForTests()
+    fakeCtx = new FakeAudioContext()
+    const FakeCtor = function () {
+      return fakeCtx
+    } as unknown as typeof AudioContext
+    vi.stubGlobal('window', {
+      AudioContext: FakeCtor,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    __resetSoundEngineForTests()
+  })
+
+  it('skips passive hover sounds (requireRunning) while AudioContext is suspended', async () => {
+    fakeCtx.allowResume = false
+    const playback = await playSound(TINY_WAV_URI, {
+      volume: 0.3,
+      requireRunning: true,
+    })
+    expect(playback).toBeDefined()
+    expect(fakeCtx.startedBuffers).toHaveLength(0)
+  })
+
+  it('plays synchronously on the fast path once unlocked and decoded', async () => {
+    unlockAudioEngine()
+    await decodeAudioData(TINY_WAV_URI)
+    const beforeCount = fakeCtx.startedBuffers.length
+
+    // Call playSound WITHOUT awaiting; fast path must start synchronously.
+    void playSound(TINY_WAV_URI, { volume: 0.42 })
+    expect(fakeCtx.startedBuffers).toHaveLength(beforeCount + 1)
+    expect(fakeCtx.startedBuffers.at(-1)?.volume).toBeCloseTo(0.42)
+  })
+
+  it('deduplicates concurrent decodeAudioData calls for the same URI', async () => {
+    const [a, b] = await Promise.all([
+      decodeAudioData(TINY_WAV_URI),
+      decodeAudioData(TINY_WAV_URI),
+    ])
+    expect(a).toBe(b)
+    expect(fakeCtx.decodeCalls).toBe(1)
+  })
+
+  it('returns a rejected Promise instead of throwing synchronously if AudioContext creation fails', async () => {
+    const ThrowingCtor = function () {
+      throw new Error('AudioContext blocked')
+    } as unknown as typeof AudioContext
+    vi.stubGlobal('window', {
+      AudioContext: ThrowingCtor,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })
+
+    const promise = playSound(TINY_WAV_URI, { volume: 0.3 })
+    await expect(promise).rejects.toThrow('AudioContext blocked')
+  })
+})

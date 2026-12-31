@@ -1,0 +1,132 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getAudioContext, decodeAudioData } from "~/lib/sound-engine";
+import type {
+  SoundAsset,
+  UseSoundOptions,
+  UseSoundReturn,
+} from "~/lib/sound-types";
+
+export function useSound(
+  sound: SoundAsset,
+  options: UseSoundOptions = {}
+): UseSoundReturn {
+  const {
+    volume = 1,
+    playbackRate = 1,
+    interrupt = false,
+    soundEnabled = true,
+    onPlay,
+    onEnd,
+    onPause,
+    onStop,
+  } = options;
+
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [duration, setDuration] = useState<number | null>(
+    sound.duration ?? null
+  );
+  const sourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const gainRef = useRef<GainNode | null>(null);
+  const bufferRef = useRef<AudioBuffer | null>(null);
+
+  const stop = useCallback(() => {
+    if (sourceRef.current) {
+      try {
+        sourceRef.current.stop();
+      } catch {
+        // Already stopped
+      }
+      sourceRef.current = null;
+    }
+    setIsPlaying(false);
+    onStop?.();
+  }, [onStop]);
+
+  const play = useCallback(
+    (overrides?: { volume?: number; playbackRate?: number }) => {
+      if (!soundEnabled) return;
+      if (typeof window === "undefined" || typeof AudioContext === "undefined") {
+        return;
+      }
+
+      const startWithBuffer = (buffer: AudioBuffer) => {
+        try {
+          const ctx = getAudioContext();
+          if (ctx.state === "suspended") {
+            void ctx.resume();
+          }
+
+          if (interrupt && sourceRef.current) {
+            stop();
+          }
+
+          const source = ctx.createBufferSource();
+          const gain = ctx.createGain();
+
+          source.buffer = buffer;
+          source.playbackRate.value = overrides?.playbackRate ?? playbackRate;
+          gain.gain.value = overrides?.volume ?? volume;
+
+          source.connect(gain);
+          gain.connect(ctx.destination);
+
+          source.onended = () => {
+            setIsPlaying(false);
+            onEnd?.();
+          };
+
+          source.start(0);
+          sourceRef.current = source;
+          gainRef.current = gain;
+          setIsPlaying(true);
+          onPlay?.();
+        } catch {
+          // Silently ignore Web Audio playback errors (autoplay policy, etc.).
+        }
+      };
+
+      if (bufferRef.current) {
+        startWithBuffer(bufferRef.current);
+        return;
+      }
+
+      void decodeAudioData(sound.dataUri)
+        .then((buffer) => {
+          bufferRef.current = buffer;
+          setDuration(buffer.duration);
+          startWithBuffer(buffer);
+        })
+        .catch(() => {
+          // Ignore decode failures in restricted contexts.
+        });
+    },
+    [sound.dataUri, soundEnabled, playbackRate, volume, interrupt, stop, onPlay, onEnd]
+  );
+
+  const pause = useCallback(() => {
+    stop();
+    onPause?.();
+  }, [stop, onPause]);
+
+  useEffect(() => {
+    if (gainRef.current) {
+      gainRef.current.gain.value = volume;
+    }
+  }, [volume]);
+
+  useEffect(() => {
+    return () => {
+      if (sourceRef.current) {
+        try {
+          sourceRef.current.stop();
+        } catch {
+          // Already stopped
+        }
+      }
+    };
+  }, []);
+
+  return [play, { stop, pause, isPlaying, duration, sound }] as const;
+}
