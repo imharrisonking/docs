@@ -4,8 +4,8 @@ import { cn } from '~/lib/utils'
 
 export const buttonVariants = cva(
   [
-    'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border font-[family-name:var(--font-ui)] text-[10px] uppercase tracking-[0.05em] whitespace-nowrap transition-[background-color,border-color,color,opacity] duration-150',
-    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]',
+    'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-none border font-[family-name:var(--font-ui)] text-[10px] uppercase tracking-[0.05em] whitespace-nowrap transition-[background-color,border-color,color,opacity] duration-150',
+    'focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]',
     'disabled:pointer-events-none disabled:opacity-50',
   ].join(' '),
   {
@@ -22,9 +22,9 @@ export const buttonVariants = cva(
         danger:
           'border-[var(--destructive-border)] bg-[var(--destructive-bg)] text-[var(--destructive)] hover:border-[rgba(229,72,77,0.42)] hover:bg-[rgba(229,72,77,0.18)]',
         ghost:
-          'border-transparent bg-transparent text-[var(--heading)]/80 hover:bg-[var(--surface)] hover:text-[var(--heading)]',
+          'border-transparent bg-transparent text-[var(--heading)] hover:text-[var(--primary)] [&:hover_kbd]:bg-[var(--accent-wash)] [&:hover_kbd]:text-[var(--primary)] [&:hover_kbd]:border-transparent',
         'glass-light':
-          'border-black/12 bg-white/65 text-[#111111] shadow-[0_2px_10px_rgba(0,0,0,0.08)] backdrop-blur-[12px] backdrop-saturate-150 hover:border-black/22 hover:bg-white/85',
+          'border-black/15 bg-white/80 text-[#000000] shadow-[var(--popover-shadow)] backdrop-blur-[12px] backdrop-saturate-150 hover:border-black/30 hover:bg-white/95',
       },
       size: {
         sm: 'h-[30px] px-2.5',
@@ -50,6 +50,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       ref={ref}
       type={type}
       data-slot="button"
+      data-cursor={variant === 'danger' ? 'danger' : undefined}
       className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     />

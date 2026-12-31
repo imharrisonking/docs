@@ -23,7 +23,7 @@ function TabsList({
       data-variant={variant}
       className={cn(
         variant === 'segmented' &&
-          'inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface)] p-0.5',
+          'inline-flex items-center rounded-none border border-[var(--border)] bg-[var(--surface)] p-0.5',
         variant === 'nav' && 'inline-flex items-center gap-1',
         className,
       )}
@@ -41,12 +41,12 @@ function TabsTrigger({
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.05em] whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 outline-none',
-        'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]',
+        'inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-none font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.05em] whitespace-nowrap transition-[background-color,color,box-shadow] duration-150 outline-none',
+        'focus-visible:outline-[1.5px] focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]',
         variant === 'segmented' &&
-          'h-6 px-2.5 text-[var(--muted-foreground)] hover:text-[var(--heading)] data-[active]:bg-[var(--card)] data-[active]:text-[var(--heading)] data-[active]:shadow-[0_0_0_1px_var(--border),0_1px_2px_rgba(0,0,0,0.06)]',
+          'h-6 px-2.5 text-[var(--muted-foreground)] hover:text-[var(--heading)] data-[active]:bg-[var(--card)] data-[active]:text-[var(--heading)] data-[active]:shadow-[inset_0_0_0_1px_var(--border)]',
         variant === 'nav' &&
-          'h-8 px-3 text-[var(--muted-foreground)] hover:bg-[var(--surface)] hover:text-[var(--heading)] data-[active]:bg-[var(--accent-wash)] data-[active]:text-[var(--primary)] data-[active]:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_24%,transparent)]',
+          'h-8 px-3 text-[var(--muted-foreground)] hover:bg-[var(--surface)] hover:text-[var(--heading)] data-[active]:bg-[var(--heading)] data-[active]:text-[var(--background)]',
         className,
       )}
       {...props}

@@ -1,10 +1,14 @@
 import * as React from 'react'
-import { useMemo, useRef } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import Markdown, { type Components } from 'react-markdown'
 import rehypeHighlight from 'rehype-highlight'
 import rehypeSlug from 'rehype-slug'
 import remarkGfm from 'remark-gfm'
 import { CodeCard } from '~/components/CodeCard'
+import {
+  FigureLightbox,
+  type LightboxFigure,
+} from '~/components/FigureLightbox'
 import {
   extractFilenameFromMeta,
   extractLanguageFromClassName,
@@ -29,22 +33,39 @@ function extractPlainText(node: React.ReactNode): string {
 
 export interface MarkdownRendererProps {
   content: string
-  fontFamily?: 'serif' | 'sans'
   fontSizePx?: number
   onCodeCopy?: () => void
+  onFigureZoom?: (opening: boolean) => void
   className?: string
 }
 
 export const MarkdownRenderer = React.memo(function MarkdownRenderer({
   content,
-  fontFamily = 'sans',
   fontSizePx = 14,
   onCodeCopy,
+  onFigureZoom,
   className,
 }: MarkdownRendererProps) {
   const onCodeCopyRef = useRef(onCodeCopy)
   onCodeCopyRef.current = onCodeCopy
+  const onFigureZoomRef = useRef(onFigureZoom)
+  onFigureZoomRef.current = onFigureZoom
+  const [activeFigure, setActiveFigure] = useState<LightboxFigure | null>(null)
   const docScale = fontSizePx / 14
+
+  const openFigure = useCallback((fig: LightboxFigure) => {
+    setActiveFigure(fig)
+    onFigureZoomRef.current?.(true)
+  }, [])
+
+  const closeFigure = useCallback(() => {
+    setActiveFigure((current) => {
+      if (current) {
+        onFigureZoomRef.current?.(false)
+      }
+      return null
+    })
+  }, [])
 
   const renderedMarkdown = useMemo(() => {
     let figureIndex = 0
@@ -103,8 +124,29 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
           const currentIdx = figureIndex
           const caption = title || alt
 
+          const handleActivate = () => {
+            if (!src) return
+            openFigure({ src, alt, index: currentIdx, caption })
+          }
+
           return (
-            <figure className="doc-figure" tabIndex={caption ? 0 : undefined}>
+            <figure
+              role={src ? 'button' : undefined}
+              tabIndex={src || caption ? 0 : undefined}
+              aria-label={
+                src
+                  ? `Zoom figure ${currentIdx}${caption ? `: ${caption}` : ''}`
+                  : undefined
+              }
+              onClick={handleActivate}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  handleActivate()
+                }
+              }}
+              className="doc-figure"
+            >
               {caption ? (
                 <figcaption className="doc-figure-popover">
                   <span className="fig-prefix">fig {currentIdx}.</span>
@@ -146,16 +188,19 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
         {content}
       </Markdown>
     )
-  }, [content])
+  }, [content, openFigure])
 
   return (
-    <div
-      data-slot="markdown-renderer"
-      data-font={fontFamily}
-      style={{ '--doc-scale': String(docScale) } as React.CSSProperties}
-      className={cn('doc-prose max-w-none text-sm leading-[1.95]', className)}
-    >
-      {renderedMarkdown}
-    </div>
+    <>
+      <div
+        data-slot="markdown-renderer"
+        style={{ '--doc-scale': String(docScale) } as React.CSSProperties}
+        className={cn('doc-prose max-w-none text-sm leading-[1.95]', className)}
+      >
+        {renderedMarkdown}
+      </div>
+
+      <FigureLightbox figure={activeFigure} onClose={closeFigure} />
+    </>
   )
 })

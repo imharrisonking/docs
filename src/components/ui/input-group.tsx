@@ -96,7 +96,7 @@ function InputGroupButton({
       data-slot="input-group-button"
       variant={variant}
       size={size}
-      className={cn('h-7 w-7 rounded-[6px]', className)}
+      className={cn('h-7 w-7 rounded-none', className)}
       {...props}
     />
   )

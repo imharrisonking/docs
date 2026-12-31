@@ -44,8 +44,8 @@ export function StudioTree({
         aria-current={selectedFolder === null ? 'true' : undefined}
         onClick={() => onSelectFolder(null)}
         className={cn(
-          'flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 text-left font-sans text-[12.5px] transition-colors',
-          'focus-visible:outline-2 focus-visible:outline-[var(--primary)]',
+          'flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-none px-2.5 text-left font-sans text-[12.5px] transition-colors',
+          'focus-visible:outline-[1.5px] focus-visible:outline-[var(--primary)]',
           selectedFolder === null
             ? 'bg-[var(--accent-wash)] text-[var(--primary)]'
             : 'text-[var(--muted-foreground)] hover:bg-[var(--surface)] hover:text-[var(--heading)]',
@@ -109,7 +109,7 @@ function FolderBranchRow({
       <div
         style={{ paddingLeft: `${indentPx}px` }}
         className={cn(
-          'flex h-8 w-full items-center gap-1 rounded-[8px] pr-2.5 text-[12.5px] transition-colors',
+          'flex h-8 w-full items-center gap-1 rounded-none pr-2.5 text-[12.5px] transition-colors',
           isSelected
             ? 'bg-[var(--accent-wash)] text-[var(--primary)]'
             : 'text-[var(--muted-foreground)] hover:bg-[var(--surface)] hover:text-[var(--heading)]',

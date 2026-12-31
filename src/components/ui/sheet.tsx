@@ -56,7 +56,7 @@ function SheetContent({
           side === 'top' &&
             'inset-x-0 top-0 border-b border-[var(--border)] data-[starting-style]:-translate-y-full data-[ending-style]:-translate-y-full',
           side === 'bottom' &&
-            'inset-x-0 bottom-0 max-h-[82vh] rounded-t-[18px] border-t border-[var(--border-strong)] data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full',
+            'inset-x-0 bottom-0 max-h-[82vh] rounded-none border-t border-[var(--border-strong)] data-[starting-style]:translate-y-full data-[ending-style]:translate-y-full',
           className,
         )}
         {...props}
@@ -65,7 +65,7 @@ function SheetContent({
         {showCloseButton ? (
           <SheetPrimitive.Close
             aria-label="Close"
-            className="absolute top-2.5 right-3 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-transparent bg-transparent text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--heading)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+            className="absolute top-2.5 right-3 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-none border border-transparent bg-transparent text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--heading)] focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
           >
             <PixelCloseIcon size={16} />
           </SheetPrimitive.Close>

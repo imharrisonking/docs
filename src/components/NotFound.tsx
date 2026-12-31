@@ -4,7 +4,7 @@ import { PixelArrowLeftIcon } from '~/components/ui/pixel-icons'
 export function NotFound() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[var(--background)] px-5 py-16 text-[var(--foreground)]">
-      <main className="w-full max-w-[380px] rounded-[14px] border border-[var(--border)] bg-[var(--surface)] p-7 shadow-[var(--sheet-shadow)]">
+      <main className="w-full max-w-[380px] rounded-none border border-[var(--border)] bg-[var(--card)] p-7 shadow-[var(--sheet-shadow)]">
         <span
           aria-hidden="true"
           className="block font-[family-name:var(--font-ui)] text-[34px] leading-[0.85] text-[var(--primary)]"
@@ -22,7 +22,7 @@ export function NotFound() {
         </p>
         <Link
           to="/"
-          className="mt-6 inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--btn)] px-4 font-[family-name:var(--font-ui)] text-[10px] uppercase tracking-[0.06em] text-[var(--btn-ink)] transition-colors hover:bg-[var(--btn-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+          className="mt-6 inline-flex h-9 items-center gap-1.5 rounded-none bg-[var(--btn)] px-4 font-[family-name:var(--font-ui)] text-[10px] uppercase tracking-[0.06em] text-[var(--btn-ink)] transition-colors hover:bg-[var(--btn-hover)] focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
         >
           <PixelArrowLeftIcon size={14} />
           <span>Back to docs</span>

@@ -182,7 +182,7 @@ export function StudioCommandBar({
                             {doc.title}
                           </span>
                           {isCurrent ? (
-                            <span className="shrink-0 rounded-full bg-[var(--accent-wash)] px-1.5 py-0.5 font-[family-name:var(--font-ui)] text-[8.5px] uppercase tracking-[0.05em] text-[var(--primary)]">
+                            <span className="shrink-0 rounded-none bg-[var(--accent-wash)] px-1.5 py-0.5 font-[family-name:var(--font-ui)] text-[8.5px] uppercase tracking-[0.05em] text-[var(--primary)]">
                               open
                             </span>
                           ) : null}

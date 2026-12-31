@@ -2,6 +2,7 @@ import { createFileRoute, notFound } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { AccessGateCard } from '~/components/AccessGateCard'
 import { DocPreview } from '~/components/DocPreview'
+import { BlockCursor } from '~/components/ui/block-cursor'
 import {
   BrandStarLink,
   ThemeSwitch,
@@ -56,10 +57,12 @@ function DocPage() {
     const variant = result.meta.status === 'email' ? 'email' : 'passcode'
     return (
       <div className="flex min-h-screen flex-col bg-[var(--background)] text-[var(--foreground)]">
+        <BlockCursor />
+
         <header className="flex h-[54px] items-center justify-between border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--background)_88%,transparent)] px-4 backdrop-blur-[12px] sm:px-6">
           <BrandStarLink />
 
-          <ThemeSwitch value={theme} onChange={setTheme} />
+          <ThemeSwitch value={theme} onChange={setTheme} size="sm" />
         </header>
 
         <main className="flex flex-1 items-center justify-center px-5 py-12">
@@ -75,6 +78,7 @@ function DocPage() {
 
   return (
     <>
+      <BlockCursor />
       <ViewTracker slug={result.doc.slug} />
       <DocPreview doc={result.doc} />
     </>

@@ -7,7 +7,7 @@ import { THEME_INIT_SCRIPT, ThemeProvider } from '~/lib/theme'
 import appCss from '~/styles/app.css?url'
 
 const GOOGLE_FONTS_HREF =
-  'https://fonts.googleapis.com/css2?family=Commissioner:slnt,wght,FLAR,VOLM@-12..0,400..700,0..100,0..100&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&display=swap'
+  'https://fonts.googleapis.com/css2?family=Commissioner:slnt,wght,FLAR,VOLM@-12..0,400..700,0..100,0..100&family=EB+Garamond:ital,wght@0,400..600;1,400..600&family=Geist:wght@400..700&display=swap'
 
 export const Route = createRootRoute({
   head: () => ({

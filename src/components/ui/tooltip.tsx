@@ -31,7 +31,7 @@ function TooltipContent({
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(
-            'rounded-[6px] border border-[var(--border)] bg-[var(--popover)] px-2 py-1 font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.04em] text-[var(--popover-foreground)] shadow-[var(--popover-shadow)]',
+            'rounded-none border border-[var(--border)] bg-[var(--popover)] px-2 py-1 font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.04em] text-[var(--popover-foreground)] shadow-[var(--popover-shadow)]',
             className,
           )}
           {...props}

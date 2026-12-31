@@ -1,28 +1,24 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ReaderSettingsRows } from '~/components/ReaderSettingsRows'
-import { Button, buttonVariants } from '~/components/ui/button'
-import { PixelLogoutIcon, PixelMoreIcon } from '~/components/ui/pixel-icons'
-import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
+import { useCallback, useEffect } from 'react'
+import { PortalDocCard } from '~/components/PortalDocCard'
+import { RasterWordmark } from '~/components/RasterWordmark'
+import { BlockCursor } from '~/components/ui/block-cursor'
+import { Button } from '~/components/ui/button'
+import { PixelBrandLogo, PixelLogoutIcon } from '~/components/ui/pixel-icons'
 import {
-  BrandStarLink,
   Kbd,
   MAIN_SITE_URL,
-  StatusBadge,
+  ThemeSwitch,
 } from '~/components/ui/portfolio-primitives'
-import { getAssetFormatLabel, type DocMeta } from '~/lib/docs'
 import { useDocSounds, useDocSoundsPref } from '~/lib/doc-sounds'
 import { listDocsServer } from '~/lib/docs.server'
-import {
-  clampSizeDelta,
-  READER_BASE_SIZE_PX,
-  useReaderFontPref,
-  useReaderSizeDeltaPref,
-  type ReaderFont,
-} from '~/lib/reader-prefs'
 import { optionalViewerMiddleware } from '~/lib/studio-middleware'
 import { useTheme, type ThemeMode } from '~/lib/theme'
+
+const EMAIL_HREF = 'mailto:hi@harrisonk.ing'
+const GITHUB_HREF = 'https://github.com/imharrisonking'
+const SOURCE_CODE_HREF = 'https://github.com/imharrisonking/docs'
 
 const fetchPortalData = createServerFn({ method: 'GET' })
   .middleware([optionalViewerMiddleware])
@@ -39,74 +35,15 @@ export const Route = createFileRoute('/')({
   component: DocsPortalPage,
 })
 
-function formatShortDate(raw?: string): string | null {
-  if (!raw) return null
-  const parsed = new Date(`${raw}T00:00:00Z`)
-  if (Number.isNaN(parsed.getTime())) return raw
-  return parsed.toLocaleDateString('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    timeZone: 'UTC',
-  })
-}
-
-function formatPortalTypeMeta(doc: DocMeta): string {
-  const kind = doc.type.toUpperCase()
-  if (doc.type === 'asset') {
-    const fmt = getAssetFormatLabel(doc.assetFormat)
-    const count = doc.sourceFilenames?.length
-    return count && count > 1 ? `${kind} · ${count} files` : `${kind} · ${fmt}`
-  }
-  const dateLabel = formatShortDate(doc.date)
-  if (dateLabel) return `${kind} · ${dateLabel}`
-  return `${kind} · ${doc.source}`
-}
-
 function DocsPortalPage() {
   const { docs, viewer } = Route.useLoaderData()
-  const { theme, setTheme, cycleTheme } = useTheme()
-  const [fontFamily, setFontFamily] = useReaderFontPref()
-  const [sizeDelta, setSizeDelta] = useReaderSizeDeltaPref()
-  const [soundsEnabled, setSoundsEnabled] = useDocSoundsPref()
-  const [moreOpen, setMoreOpen] = useState(false)
-  const moreOpenRef = useRef(false)
+  const { theme, resolvedTheme, setTheme, cycleTheme } = useTheme()
+  const [soundsEnabled] = useDocSoundsPref()
 
-  const { playMenuToggle, playClick, playEnableClick, playBookFlip } =
-    useDocSounds(soundsEnabled)
+  const { playClick, playBookFlip } = useDocSounds(soundsEnabled)
 
   const canLogout = viewer?.mode === 'cloudflare-access'
-  const sizePercent = Math.round(
-    ((READER_BASE_SIZE_PX + sizeDelta) / READER_BASE_SIZE_PX) * 100,
-  )
-
-  const handleMoreOpenChange = useCallback(
-    (open: boolean) => {
-      if (open === moreOpenRef.current) return
-      moreOpenRef.current = open
-      setMoreOpen(open)
-      playMenuToggle()
-    },
-    [playMenuToggle],
-  )
-
-  const handleChangeFont = useCallback(
-    (next: ReaderFont) => {
-      if (next === fontFamily) return
-      setFontFamily(next)
-      playClick()
-    },
-    [fontFamily, setFontFamily, playClick],
-  )
-
-  const handleSetSizeDelta = useCallback(
-    (nextDelta: number) => {
-      const clamped = clampSizeDelta(nextDelta)
-      if (clamped === sizeDelta) return
-      setSizeDelta(clamped)
-      playClick()
-    },
-    [sizeDelta, setSizeDelta, playClick],
-  )
+  const isDark = resolvedTheme === 'dark'
 
   const handleSelectTheme = useCallback(
     (next: ThemeMode) => {
@@ -117,30 +54,8 @@ function DocsPortalPage() {
     [theme, setTheme, playClick],
   )
 
-  const handleChangeSounds = useCallback(
-    (next: 'on' | 'off') => {
-      const enabled = next === 'on'
-      if (enabled === soundsEnabled) return
-      setSoundsEnabled(enabled)
-      if (enabled) {
-        playEnableClick()
-      }
-    },
-    [soundsEnabled, setSoundsEnabled, playEnableClick],
-  )
-
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        handleMoreOpenChange(!moreOpenRef.current)
-        return
-      }
-      if (event.key === 'Escape' && moreOpenRef.current) {
-        event.preventDefault()
-        handleMoreOpenChange(false)
-        return
-      }
       const target = event.target as HTMLElement | null
       if (
         target?.tagName === 'INPUT' ||
@@ -165,148 +80,208 @@ function DocsPortalPage() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [cycleTheme, canLogout, handleMoreOpenChange, playClick])
+  }, [cycleTheme, canLogout, playClick])
 
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] transition-[background-color,color] duration-150">
-      <div className="mx-auto max-w-[760px] px-5 pt-7 pb-16 sm:px-7 sm:pt-10">
-        {/* Top bar matching Portfolio v21 Shared Portal */}
-        <header className="mb-7 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
-          <BrandStarLink href={MAIN_SITE_URL} size={20} />
+    <div className="min-h-screen bg-[var(--portal-bg)] text-[var(--heading)] transition-[background-color,color] duration-160">
+      <BlockCursor />
+
+      <div className="mx-auto max-w-[1120px] px-5 pt-10 pb-12 text-[13.5px] leading-[1.55] sm:px-8 sm:pt-14 lg:px-12 lg:pt-[68px] lg:pb-16">
+        {/* 12-column Swiss masthead */}
+        <header className="grid grid-cols-1 items-end gap-x-6 gap-y-4 pb-7 lg:grid-cols-12">
+          <h1 className="m-0 -mb-[0.08em] -ml-[0.04em] font-sans text-[44px] font-bold leading-none tracking-[-0.05em] whitespace-nowrap text-[var(--heading)] sm:text-[54px] lg:col-span-6 lg:text-[62px]">
+            <RasterWordmark text="Documents" dark={isDark} />
+          </h1>
 
           <nav
-            aria-label="Portal actions"
-            className="flex flex-wrap items-center justify-end gap-1.5"
+            aria-label="Portal navigation"
+            className="lg:col-span-6"
           >
-            {viewer ? (
-              <Link
-                to="/studio"
-                className={buttonVariants({ variant: 'ghost', size: 'md' })}
-              >
-                Studio
-              </Link>
-            ) : null}
+            <ul className="m-0 flex list-none flex-wrap items-center justify-start gap-x-5 gap-y-2 p-0 lg:justify-end">
+              <li>
+                <a
+                  href={MAIN_SITE_URL}
+                  className="inline-flex items-center gap-1.5 text-[var(--heading)] underline decoration-1 underline-offset-[3px] transition-colors duration-120 hover:text-[var(--primary)] focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                >
+                  <PixelBrandLogo size={14} className="text-[var(--primary)]" />
+                  <span>harrisonk.ing</span>
+                </a>
+              </li>
 
-            <Popover open={moreOpen} onOpenChange={handleMoreOpenChange}>
-              <PopoverTrigger
-                render={
-                  <Button
-                    size="md"
-                    variant={moreOpen ? 'accent' : 'ghost'}
-                    aria-label="Portal settings"
-                    title="More settings (⌘K)"
-                    className="w-8 px-0 lg:w-auto lg:pr-[6px] lg:pl-[11px]"
+              {viewer ? (
+                <li>
+                  <Link
+                    to="/studio"
+                    className="inline-flex items-center text-[var(--heading)] underline decoration-1 underline-offset-[3px] transition-colors duration-120 hover:text-[var(--primary)] focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
                   >
-                    <PixelMoreIcon size={14} />
-                    <span className="hidden lg:inline">More</span>
-                    <Kbd className="hidden lg:inline-flex">⌘K</Kbd>
-                  </Button>
-                }
-              />
-              <PopoverContent align="end" className="w-[308px] space-y-3 p-3.5">
-                <ReaderSettingsRows
-                  fontFamily={fontFamily}
-                  onChangeFont={handleChangeFont}
-                  sizeDelta={sizeDelta}
-                  sizePercent={sizePercent}
-                  onChangeSizeDelta={handleSetSizeDelta}
-                  theme={theme}
-                  onChangeTheme={handleSelectTheme}
-                  soundsEnabled={soundsEnabled}
-                  onChangeSounds={handleChangeSounds}
-                />
-              </PopoverContent>
-            </Popover>
+                    Studio
+                  </Link>
+                </li>
+              ) : null}
 
-            {canLogout ? (
-              <Button
-                size="md"
-                variant="danger"
-                onClick={() => {
-                  window.location.href = '/cdn-cgi/access/logout'
-                }}
-                aria-label="Log out"
-                title="Log out (Q)"
-                className="w-8 px-0 sm:w-auto sm:pr-[7px] sm:pl-3"
-              >
-                <PixelLogoutIcon size={14} className="sm:hidden" />
-                <span className="hidden sm:inline">Log out</span>
-                <Kbd variant="danger" className="hidden sm:inline-flex">
-                  Q
-                </Kbd>
-              </Button>
-            ) : null}
+              <li>
+                <a
+                  href={EMAIL_HREF}
+                  className="inline-flex items-center text-[var(--heading)] underline decoration-1 underline-offset-[3px] transition-colors duration-120 hover:text-[var(--primary)] focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                >
+                  Email
+                </a>
+              </li>
+
+              <li>
+                <a
+                  href={GITHUB_HREF}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center text-[var(--heading)] underline decoration-1 underline-offset-[3px] transition-colors duration-120 hover:text-[var(--primary)] focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
+                >
+                  GitHub
+                </a>
+              </li>
+
+              {canLogout ? (
+                <li>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => {
+                      window.location.href = '/cdn-cgi/access/logout'
+                    }}
+                    aria-label="Log out"
+                    title="Log out (Q)"
+                    className="h-7 px-2 sm:pr-1.5 sm:pl-2.5"
+                  >
+                    <PixelLogoutIcon size={13} className="sm:hidden" />
+                    <span className="hidden sm:inline">Log out</span>
+                    <Kbd variant="danger" className="hidden sm:inline-flex">
+                      Q
+                    </Kbd>
+                  </Button>
+                </li>
+              ) : null}
+            </ul>
           </nav>
         </header>
 
-        {/* Portal greeting (Newsreader 400 + Departure Mono accent email when signed in) */}
-        <main>
-          <h1 className="m-0 mb-2 font-serif text-[34px] font-normal leading-[1.12] tracking-[-0.02em] text-[var(--heading)]">
-            {viewer?.email ? (
-              <>
-                Hi{' '}
-                <em className="font-[family-name:var(--font-ui)] text-[0.6em] font-normal not-italic tracking-[-0.01em] text-[var(--primary)]">
-                  {viewer.email}
-                </em>
-              </>
-            ) : (
-              'Documents'
-            )}
-          </h1>
-          <p className="m-0 mb-6 font-sans text-[15px] text-[var(--muted-foreground)]">
-            {viewer?.email ? 'Documents shared with you.' : 'Public documents.'}
+        {/* Single-line Swiss intro */}
+        <section className="grid grid-cols-1 gap-x-6 pb-8 lg:grid-cols-12">
+          <p className="m-0 leading-[1.68] text-[var(--muted-foreground)] lg:col-span-9">
+            Articles, presentations, and designs shared with you.
           </p>
+        </section>
 
+        {/* 2-column 16:9 1px 8×8 Bayer live-preview document cards */}
+        <main>
           {docs.length === 0 ? (
-            <div className="rounded-[14px] bg-[var(--surface)] px-5 py-10">
-              <p className="font-serif text-[21px] leading-[1.18] tracking-[-0.015em] text-[var(--heading)]">
+            <div className="border border-[var(--border)] bg-[var(--surface)] px-6 py-12">
+              <p className="m-0 font-serif text-[22px] leading-[1.2] tracking-[-0.015em] text-[var(--heading)]">
                 No documents shared yet.
               </p>
-              <p className="mt-1.5 font-sans text-[13px] leading-[1.45] text-[var(--muted-foreground)]">
+              <p className="mt-1.5 mb-0 font-sans text-[13px] leading-[1.5] text-[var(--muted-foreground)]">
                 Documents published as public will appear here.
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-8 md:grid-cols-2">
               {docs.map((doc) => (
-                <Link
+                <PortalDocCard
                   key={doc.slug}
-                  to="/$"
-                  params={{ _splat: doc.slug }}
-                  onClick={(event) => {
-                    if (
-                      !event.metaKey &&
-                      !event.ctrlKey &&
-                      !event.shiftKey &&
-                      !event.altKey &&
-                      event.button === 0
-                    ) {
-                      playBookFlip()
-                    }
-                  }}
-                  className="group flex flex-col gap-[7px] rounded-[14px] bg-[var(--surface)] px-5 py-[18px] text-[var(--heading)] no-underline transition-colors duration-150 hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-                >
-                  <b className="font-serif text-[21px] font-normal leading-[1.18] tracking-[-0.015em] text-[var(--heading)]">
-                    {doc.title}
-                  </b>
-
-                  {doc.description ? (
-                    <p className="m-0 line-clamp-2 font-sans text-[13px] font-normal leading-[1.45] text-[var(--muted-foreground)]">
-                      {doc.description}
-                    </p>
-                  ) : null}
-
-                  <div className="mt-auto flex items-center justify-between gap-2 pt-2 font-[family-name:var(--font-ui)] text-[10px] uppercase tracking-[0.05em] text-[var(--faint)]">
-                    <span className="truncate">
-                      {formatPortalTypeMeta(doc)}
-                    </span>
-                    <StatusBadge status={doc.status} showLock />
-                  </div>
-                </Link>
+                  doc={doc}
+                  dark={isDark}
+                  onOpen={playBookFlip}
+                />
               ))}
             </div>
           )}
         </main>
+
+        {/* 3-column Swiss footer */}
+        <footer className="mt-14 grid grid-cols-1 items-start gap-6 border-t border-[var(--border)] pt-6 sm:grid-cols-12">
+          <div className="sm:col-span-5">
+            <h3 className="m-0 mb-2 font-sans text-[13px] font-semibold leading-[1.3] text-[var(--heading)]">
+              Access
+            </h3>
+            <ul className="m-0 grid list-none gap-1 p-0 text-[13px] leading-[1.55] text-[var(--muted-foreground)]">
+              <li>
+                {viewer?.email ? (
+                  <>
+                    Signed in as{' '}
+                    <span className="font-[family-name:var(--font-ui)] text-[11px] text-[var(--primary)]">
+                      {viewer.email}
+                    </span>
+                  </>
+                ) : (
+                  'Public articles, decks, and assets.'
+                )}
+              </li>
+              <li>
+                Press <Kbd>T</Kbd> to cycle theme
+                {canLogout ? (
+                  <>
+                    {' '}
+                    · <Kbd>Q</Kbd> to log out
+                  </>
+                ) : null}
+              </li>
+            </ul>
+          </div>
+
+          <div className="sm:col-span-4">
+            <h3 className="m-0 mb-2 font-sans text-[13px] font-semibold leading-[1.3] text-[var(--heading)]">
+              Links
+            </h3>
+            <ul className="m-0 grid list-none gap-1 p-0 text-[13px] leading-[1.55]">
+              <li>
+                <a
+                  href={MAIN_SITE_URL}
+                  className="text-[var(--heading)] underline decoration-1 underline-offset-[3px] transition-colors hover:text-[var(--primary)]"
+                >
+                  harrisonk.ing
+                </a>
+              </li>
+              <li>
+                <a
+                  href={GITHUB_HREF}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[var(--heading)] underline decoration-1 underline-offset-[3px] transition-colors hover:text-[var(--primary)]"
+                >
+                  GitHub
+                </a>
+              </li>
+              <li>
+                <a
+                  href={SOURCE_CODE_HREF}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[var(--heading)] underline decoration-1 underline-offset-[3px] transition-colors hover:text-[var(--primary)]"
+                >
+                  Source code
+                </a>
+              </li>
+              <li>
+                <a
+                  href={EMAIL_HREF}
+                  className="text-[var(--heading)] underline decoration-1 underline-offset-[3px] transition-colors hover:text-[var(--primary)]"
+                >
+                  Email
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div className="sm:col-span-3 sm:justify-self-end sm:text-right">
+            <h3 className="m-0 mb-2 font-sans text-[13px] font-semibold leading-[1.3] text-[var(--heading)]">
+              More
+            </h3>
+            <div className="flex sm:justify-end">
+              <ThemeSwitch value={theme} onChange={handleSelectTheme} />
+            </div>
+            <p className="mt-2.5 mb-0 whitespace-nowrap font-sans text-[12.5px] leading-[1.5] text-[var(--faint)]">
+              © 2026 Harrison King
+            </p>
+          </div>
+        </footer>
       </div>
     </div>
   )

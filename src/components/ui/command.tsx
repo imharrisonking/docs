@@ -12,7 +12,7 @@ function Command({
     <CommandPrimitive
       data-slot="command"
       className={cn(
-        'flex h-full w-full flex-col overflow-hidden rounded-[16px] bg-[var(--popover)] text-[var(--popover-foreground)]',
+        'flex h-full w-full flex-col overflow-hidden rounded-none bg-[var(--popover)] text-[var(--popover-foreground)]',
         className,
       )}
       {...props}
@@ -62,7 +62,7 @@ function CommandDialog({
         <DialogPrimitive.Popup
           data-slot="command-dialog"
           className={cn(
-            'animate-cmd-drop fixed top-3 left-1/2 z-[75] flex max-h-[78vh] w-[min(640px,calc(100vw-24px))] -translate-x-1/2 flex-col overflow-hidden rounded-[16px] border border-[var(--border-strong)] bg-[var(--popover)] text-[var(--popover-foreground)] shadow-[var(--popover-shadow)] outline-none sm:top-4',
+            'animate-cmd-drop fixed top-3 left-1/2 z-[75] flex max-h-[78vh] w-[min(640px,calc(100vw-24px))] -translate-x-1/2 flex-col overflow-hidden rounded-none border border-[var(--border-strong)] bg-[var(--popover)] text-[var(--popover-foreground)] shadow-[var(--popover-shadow)] outline-none sm:top-4',
             className,
           )}
         >
@@ -174,7 +174,7 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        'relative flex cursor-pointer items-center justify-between gap-3 rounded-[8px] px-2.5 py-2 font-sans text-[13px] text-[var(--foreground)] outline-none select-none transition-colors',
+        'relative flex cursor-pointer items-center justify-between gap-3 rounded-none px-2.5 py-2 font-sans text-[13px] text-[var(--foreground)] outline-none select-none transition-colors',
         'data-[selected=true]:bg-[var(--accent-wash)] data-[selected=true]:text-[var(--primary)]',
         'data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50',
         className,
