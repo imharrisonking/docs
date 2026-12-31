@@ -60,14 +60,14 @@ function DrawerContent({
       <DrawerPrimitive.Content
         data-slot="drawer-content"
         className={cn(
-          'fixed inset-x-0 bottom-0 z-[75] mt-24 flex max-h-[82vh] flex-col rounded-t-[18px] border-t border-[var(--border-strong)] bg-[var(--popover)] text-[var(--popover-foreground)] shadow-[var(--popover-shadow)] outline-none',
+          'fixed inset-x-0 bottom-0 z-[75] mt-24 flex max-h-[82vh] flex-col rounded-none border-t border-[var(--border-strong)] bg-[var(--popover)] text-[var(--popover-foreground)] shadow-[var(--popover-shadow)] outline-none',
           className,
         )}
         {...props}
       >
         <div
           aria-hidden="true"
-          className="mx-auto mt-3 mb-1 h-1 w-10 shrink-0 rounded-full bg-[var(--border-strong)]"
+          className="mx-auto mt-3 mb-1 h-1 w-10 shrink-0 rounded-none bg-[var(--border-strong)]"
         />
         {children}
       </DrawerPrimitive.Content>

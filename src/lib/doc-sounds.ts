@@ -12,6 +12,7 @@ import {
   playClickWheelTick,
   type ClickWheelPreset,
 } from '~/sounds/click-wheel'
+import { drop003Sound } from '~/sounds/drop-003'
 import { switch005Sound } from '~/sounds/switch-005'
 
 export const DOC_SOUNDS_STORAGE_KEY = 'docs:reader:sounds'
@@ -19,18 +20,17 @@ const DOC_SOUNDS_CHANGE_EVENT = 'docs:reader:sounds-change'
 
 /**
  * Master volume multiplier for Docs UI sounds (`0` = muted, `1` = 100% of base mix).
- * Change this value to make all Docs sounds quieter or louder across the board.
- *
- * Effective gains are `DEFAULT_DOC_SOUND_VOLUME * BASE_*_VOLUME` (clamped to `[0, 1]`),
- * balanced for each asset's peak/RMS loudness (`book-flip-2` peaks at -7 dB, `click-soft`
- * is a 7ms transient, `switch-005` peaks at 0 dB, and synthesized click-wheel ticks).
  */
 export const DEFAULT_DOC_SOUND_VOLUME = 0.7
+
+export const LIGHTBOX_OPEN_RATE = 1.0
+export const LIGHTBOX_CLOSE_RATE = 1.34
 
 const BASE_MENU_SWITCH_VOLUME = 0.45
 const BASE_CLICK_VOLUME = 0.55
 const BASE_BOOK_FLIP_VOLUME = 0.85
 const BASE_BOOK_FLIP_BACK_VOLUME = 0.72
+const BASE_ZOOM_VOLUME = 0.78
 const BASE_TICK_VOLUME = 0.35
 const MIN_TICK_INTERVAL_MS = 24
 
@@ -39,9 +39,10 @@ const ALL_DOC_SOUND_URIS = [
   bookFlip3Sound.dataUri,
   switch005Sound.dataUri,
   clickSoftSound.dataUri,
+  drop003Sound.dataUri,
 ] as const
 
-type InterruptChannel = 'menu' | 'click'
+type InterruptChannel = 'menu' | 'click' | 'zoom'
 
 function scaledVolume(base: number): number {
   return Math.min(1, Math.max(0, base * DEFAULT_DOC_SOUND_VOLUME))
@@ -109,20 +110,20 @@ export function useDocSoundsPref(): [boolean, (enabled: boolean) => void] {
 }
 
 /**
- * Docs UI sound triggers powered by soundcn + the persistent Web Audio engine
- * (zero React state updates on playback, so playing SFX never triggers component re-renders):
+ * Docs UI sound triggers powered by soundcn + the persistent Web Audio engine:
  * - `playBookFlip()` plays `book-flip-2` when opening a doc from `/`
  * - `playBookFlipBack()` plays `book-flip-3` when returning to `/` from a doc
  * - `playMenuToggle()` plays `switch-005` when opening or closing the `More` menu
  * - `playClick()` plays `click-soft` for menu selections, Copy, Download, and A−/A+
- * - `playTick({ major, preset })` synthesizes a classic iPhone click-wheel detent via Web Audio on Vernier tick hover/scrub
- * Gated on `enabled` (persisted via `DOC_SOUNDS_STORAGE_KEY`).
+ * - `playZoom(opening)` plays `drop-003` (`1.0×` open / `1.34×` close) for Figure Lightbox
+ * - `playTick({ major, preset })` synthesizes an iPhone click-wheel detent on Vernier ticks
  */
 export function useDocSounds(enabled: boolean) {
   const menuSwitchVolume = scaledVolume(BASE_MENU_SWITCH_VOLUME)
   const clickVolume = scaledVolume(BASE_CLICK_VOLUME)
   const bookFlipVolume = scaledVolume(BASE_BOOK_FLIP_VOLUME)
   const bookFlipBackVolume = scaledVolume(BASE_BOOK_FLIP_BACK_VOLUME)
+  const zoomVolume = scaledVolume(BASE_ZOOM_VOLUME)
   const tickVolume = scaledVolume(BASE_TICK_VOLUME)
   const lastTickAtRef = useRef(0)
   const activeChannelRef = useRef<
@@ -131,6 +132,7 @@ export function useDocSounds(enabled: boolean) {
   const channelSeqRef = useRef<Record<InterruptChannel, number>>({
     menu: 0,
     click: 0,
+    zoom: 0,
   })
 
   useEffect(() => {
@@ -139,7 +141,12 @@ export function useDocSounds(enabled: boolean) {
   }, [enabled])
 
   const playInterruptible = useCallback(
-    (channel: InterruptChannel, dataUri: string, volume: number) => {
+    (
+      channel: InterruptChannel,
+      dataUri: string,
+      volume: number,
+      playbackRate = 1.0,
+    ) => {
       if (!hasWebAudioSupport()) return
       const seq = (channelSeqRef.current[channel] += 1)
       activeChannelRef.current[channel]?.stop()
@@ -147,6 +154,7 @@ export function useDocSounds(enabled: boolean) {
 
       void playSound(dataUri, {
         volume,
+        playbackRate,
         onEnd: () => {
           if (channelSeqRef.current[channel] === seq) {
             activeChannelRef.current[channel] = undefined
@@ -177,29 +185,35 @@ export function useDocSounds(enabled: boolean) {
     playInterruptible('click', clickSoftSound.dataUri, clickVolume)
   }, [enabled, playInterruptible, clickVolume])
 
-  // Force-play click helper used right when flipping Sounds from Off -> On
   const playEnableClick = useCallback(() => {
     playInterruptible('click', clickSoftSound.dataUri, clickVolume)
   }, [playInterruptible, clickVolume])
 
-  // Plays on the module-level AudioContext so SPA route unmount never cuts off the 430ms page flip.
+  const playZoom = useCallback(
+    (opening = true) => {
+      if (!enabled) return
+      playInterruptible(
+        'zoom',
+        drop003Sound.dataUri,
+        zoomVolume,
+        opening ? LIGHTBOX_OPEN_RATE : LIGHTBOX_CLOSE_RATE,
+      )
+    },
+    [enabled, playInterruptible, zoomVolume],
+  )
+
   const playBookFlip = useCallback(() => {
     if (!enabled || !hasWebAudioSupport()) return
     void playSound(bookFlip2Sound.dataUri, { volume: bookFlipVolume }).catch(
-      () => {
-        // Silently ignore playback restrictions.
-      },
+      () => {},
     )
   }, [enabled, bookFlipVolume])
 
-  // Plays on the module-level AudioContext when returning from a document to the docs homepage.
   const playBookFlipBack = useCallback(() => {
     if (!enabled || !hasWebAudioSupport()) return
     void playSound(bookFlip3Sound.dataUri, {
       volume: bookFlipBackVolume,
-    }).catch(() => {
-      // Silently ignore playback restrictions.
-    })
+    }).catch(() => {})
   }, [enabled, bookFlipBackVolume])
 
   const playTick = useCallback(
@@ -229,6 +243,7 @@ export function useDocSounds(enabled: boolean) {
     playMenuToggle,
     playClick,
     playEnableClick,
+    playZoom,
     playBookFlip,
     playBookFlipBack,
     playTick,

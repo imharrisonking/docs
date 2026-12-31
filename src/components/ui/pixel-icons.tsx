@@ -110,6 +110,28 @@ export const PixelSunIcon = createPixelIcon(Sun, 'PixelSunIcon')
 export const PixelMoonIcon = createPixelIcon(Moon, 'PixelMoonIcon')
 export const PixelMonitorIcon = createPixelIcon(Monitor, 'PixelMonitorIcon')
 
+/** Crisp 12×12 pixel sparkle icon matching Docs App v44 "Open in assistant" row. */
+export function PixelSparkleIcon({
+  size = 14,
+  className,
+  ...props
+}: PixelIconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 12 12"
+      fill="currentColor"
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+      className={cn('shrink-0', className)}
+      {...props}
+    >
+      <path d="M5 1h2v3h1v1h3v2H8v1H7v3H5V8H4V7H1V5h3V4h1V1z" />
+    </svg>
+  )
+}
+
 /** Crisp 5×5 pixel brand asterisk matching Harrison's portfolio icon-light.ico / icon-dark.ico. */
 export function PixelBrandLogo({
   size = 16,

@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { PixelCheckIcon, PixelCopyIcon } from '~/components/ui/pixel-icons'
+import { TextMorph } from '~/components/ui/text-morph'
 import { cn } from '~/lib/utils'
 
 interface CodeBlockContextValue {
@@ -103,7 +104,7 @@ export function CodeBlockLanguage({
     <span
       data-slot="code-block-language"
       className={cn(
-        'inline-flex shrink-0 items-center rounded-[4px] border border-[var(--border)] bg-[var(--card)] px-1.5 py-0.5 text-[9.5px] uppercase tracking-[0.04em] text-[var(--faint)]',
+        'inline-flex shrink-0 items-center rounded-none border border-[var(--border)] bg-[var(--card)] px-1.5 py-0.5 text-[9.5px] uppercase tracking-[0.04em] text-[var(--faint)]',
         className,
       )}
       {...props}
@@ -124,12 +125,11 @@ export function CodeBlockCopyButton({
 }) {
   const { triggerBloom } = React.useContext(CodeBlockContext)
   const [copied, setCopied] = React.useState(false)
-  const [blurring, setBlurring] = React.useState(false)
-  const timersRef = React.useRef<number[]>([])
+  const timerRef = React.useRef<number | null>(null)
 
   React.useEffect(() => {
     return () => {
-      for (const id of timersRef.current) window.clearTimeout(id)
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current)
     }
   }, [])
 
@@ -142,22 +142,12 @@ export function CodeBlockCopyButton({
 
     onCopy?.()
     triggerBloom()
-    for (const id of timersRef.current) window.clearTimeout(id)
-    timersRef.current = []
-
-    setBlurring(true)
-    const t1 = window.setTimeout(() => {
-      setCopied(true)
-      setBlurring(false)
-    }, 110)
-    const t2 = window.setTimeout(() => {
-      setBlurring(true)
-    }, 2090)
-    const t3 = window.setTimeout(() => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current)
+    setCopied(true)
+    timerRef.current = window.setTimeout(() => {
       setCopied(false)
-      setBlurring(false)
+      timerRef.current = null
     }, 2200)
-    timersRef.current = [t1, t2, t3]
   }
 
   return (
@@ -167,18 +157,16 @@ export function CodeBlockCopyButton({
       onClick={() => void handleCopy()}
       aria-label={copied ? 'Copied code' : 'Copy code'}
       className={cn(
-        'inline-flex h-[26px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 font-[family-name:var(--font-ui)] text-[10px] uppercase tracking-[0.04em] text-[var(--heading)] transition-colors hover:bg-[var(--surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]',
+        'inline-flex h-[26px] shrink-0 cursor-pointer items-center gap-1.5 rounded-none border-0 bg-transparent px-1.5 font-[family-name:var(--font-ui)] text-[10px] uppercase tracking-[0.04em] text-[var(--heading)] transition-colors duration-120 hover:text-[var(--primary)] focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]',
         className,
       )}
     >
       {copied ? (
-        <PixelCheckIcon size={14} className="text-[var(--status-live)]" />
+        <PixelCheckIcon size={13} className="text-[var(--status-live)]" />
       ) : (
-        <PixelCopyIcon size={14} />
+        <PixelCopyIcon size={13} />
       )}
-      <span className={cn('morph-label', blurring && 'blurring')}>
-        {copied ? 'Copied' : 'Copy'}
-      </span>
+      <TextMorph>{copied ? 'Copied' : 'Copy'}</TextMorph>
       {shortcut}
     </button>
   )

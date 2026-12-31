@@ -142,6 +142,9 @@ export function VernierScrollbar({
   const [progressText, setProgressText] = useState('0.00')
   const [hoveredTickIndex, setHoveredTickIndex] = useState<number | null>(null)
   const [sectionBindings, setSectionBindings] = useState<SectionBinding[]>([])
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false)
+  const mobileSheetRef = useRef<HTMLDivElement | null>(null)
+  const mobileBtnRef = useRef<HTMLButtonElement | null>(null)
 
   const isRevealed = railHovered || railFocused
 
@@ -393,6 +396,30 @@ export function VernierScrollbar({
       window.removeEventListener('resize', measure)
     }
   }, [sections, scrollContainer, tickStepPx, getScrollMetrics, syncScrollImmediate])
+
+  // Close mobile floating outline sheet on outside click or Escape
+  useEffect(() => {
+    if (!mobileSheetOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null
+      if (
+        mobileSheetRef.current?.contains(target) ||
+        mobileBtnRef.current?.contains(target)
+      ) {
+        return
+      }
+      setMobileSheetOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileSheetOpen(false)
+    }
+    window.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [mobileSheetOpen])
 
   // Clear pinned click selection when user manually scrolls via wheel/touch/keys
   useEffect(() => {
@@ -660,13 +687,13 @@ export function VernierScrollbar({
 
   return (
     <>
-      {/* Desktop right-edge discrete-tick vernier ruler */}
+      {/* Desktop right-edge discrete-tick vernier ruler (>= 1024px) */}
       <aside
         data-slot="vernier-scrollbar"
         aria-label="Document section ruler"
         style={tokenStyle}
         className={cn(
-          'pointer-events-none fixed top-20 right-0 bottom-10 z-30 hidden justify-end xl:flex',
+          'pointer-events-none fixed top-20 right-0 bottom-10 z-30 hidden justify-end lg:flex',
           isRevealed ? 'w-[268px]' : 'w-20',
           'transition-opacity duration-150 motion-reduce:transition-none',
           hidden ? 'opacity-0' : 'opacity-100',
@@ -817,14 +844,91 @@ export function VernierScrollbar({
         </div>
       </aside>
 
-      {/* Mobile/tablet fixed top scroll progress bar (< xl, ported from ../portfolio) */}
+      {/* Mobile/tablet 2px top scroll progress bar (< 1024px) */}
       <ScrollProgress
         springOptions={{ bounce: 0 }}
         className={cn(
-          'fixed top-0 z-40 h-0.5 bg-[var(--primary)] transition-opacity duration-150 motion-reduce:transition-none xl:hidden',
+          'fixed top-0 z-40 h-0.5 bg-[var(--primary)] transition-opacity duration-150 motion-reduce:transition-none lg:hidden',
           hidden ? 'opacity-0' : 'opacity-100',
         )}
       />
+
+      {/* Mobile/tablet 44×44px floating progress & outline sheet button (< 1024px) */}
+      {!hidden ? (
+        <div className="lg:hidden">
+          {mobileSheetOpen && sections.length > 0 ? (
+            <div
+              ref={mobileSheetRef}
+              role="dialog"
+              aria-label="Document sections"
+              className="fixed right-4 bottom-[68px] z-50 flex max-h-[60vh] w-[240px] flex-col gap-0.5 overflow-y-auto rounded-none border border-[var(--border)] bg-[var(--card)] p-1.5 shadow-[var(--popover-shadow)]"
+            >
+              <div className="px-2.5 pt-1 pb-1 font-[family-name:var(--font-ui)] text-[9px] uppercase tracking-[0.08em] text-[var(--faint)]">
+                Sections
+              </div>
+              {sections.map((section, idx) => {
+                const isActive = activeSectionId === section.id
+                return (
+                  <button
+                    key={section.id}
+                    type="button"
+                    onClick={() => {
+                      setMobileSheetOpen(false)
+                      const binding = sectionBindings.find(
+                        (b) => b.section.id === section.id,
+                      )
+                      if (binding) {
+                        jumpToBinding(binding)
+                      } else {
+                        onSelectSection?.(section)
+                        document
+                          .getElementById(section.id)
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                      }
+                    }}
+                    className={cn(
+                      'flex min-h-[34px] w-full cursor-pointer items-center gap-2 rounded-none px-2.5 py-1.5 text-left font-sans text-[12.5px] transition-colors',
+                      section.level === 3 && 'pl-5',
+                      isActive
+                        ? 'bg-[var(--accent-wash)] text-[var(--primary)]'
+                        : 'text-[var(--muted-foreground)] hover:bg-[var(--accent-wash)] hover:text-[var(--heading)]',
+                    )}
+                  >
+                    <span className="shrink-0 font-[family-name:var(--font-ui)] text-[9.5px] text-[var(--faint)]">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="truncate">{section.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : null}
+
+          <button
+            ref={mobileBtnRef}
+            type="button"
+            aria-label={
+              sections.length > 0
+                ? `Document outline (${progressText} read)`
+                : `Reading progress ${progressText}`
+            }
+            aria-expanded={sections.length > 0 ? mobileSheetOpen : undefined}
+            onClick={() => {
+              if (sections.length === 0) return
+              setMobileSheetOpen((prev) => !prev)
+            }}
+            className={cn(
+              'fixed right-4 bottom-4 z-50 flex h-11 w-11 items-center justify-center rounded-none border border-[var(--border)] bg-[var(--card)] font-[family-name:var(--font-ui)] text-[10px] tabular-nums text-[var(--primary)] shadow-[var(--popover-shadow)] transition-colors',
+              sections.length > 0
+                ? 'cursor-pointer hover:border-[var(--border-strong)] hover:bg-[var(--surface)]'
+                : 'cursor-default',
+              'focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]',
+            )}
+          >
+            {progressText}
+          </button>
+        </div>
+      ) : null}
     </>
   )
 }

@@ -6,17 +6,10 @@ import {
   StudioCommandBar,
   type StudioCommandAction,
 } from '~/components/StudioCommandBar'
+import { StudioCoverPreview } from '~/components/StudioCoverPreview'
 import { StudioTree } from '~/components/StudioTree'
 import { Button, buttonVariants } from '~/components/ui/button'
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-  InputGroupText,
-} from '~/components/ui/input-group'
-import {
-  PixelBrandLogo,
   PixelCheckIcon,
   PixelCloseIcon,
   PixelCopyIcon,
@@ -39,6 +32,7 @@ import {
   ThemeSwitch,
   TypeBadge,
 } from '~/components/ui/portfolio-primitives'
+import { TextMorph } from '~/components/ui/text-morph'
 import {
   Select,
   SelectContent,
@@ -680,13 +674,13 @@ function StudioPage() {
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-[var(--background)] text-[var(--foreground)]">
-      {/* Sticky Topbar matching dashboard-example.html */}
+      {/* Sticky Topbar matching Docs App v44 dashboard-example.html (strict 0px) */}
       <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--background)_90%,transparent)] px-4 py-3 backdrop-blur-[10px] sm:px-[22px]">
-        {/* Left: icon-only collapsible tree toggle (no kbd, no * logo) + nav tabs */}
+        {/* Left: 0px square tree toggle + solid-ink active Studio tab */}
         <div className="flex min-w-0 items-center gap-2">
           <Button
             size="icon"
-            variant="ghost"
+            variant="default"
             onClick={() => {
               if (window.innerWidth < 1024) {
                 setMobileTreeSheetOpen((prev) => !prev)
@@ -700,27 +694,27 @@ function StudioPage() {
             <PixelSidebarIcon size={14} />
           </Button>
 
-          <nav aria-label="Studio navigation" className="flex items-center gap-1">
+          <nav aria-label="Studio navigation" className="flex items-center gap-0.5">
             <span
               aria-current="page"
-              className="inline-flex h-8 items-center rounded-full bg-[var(--accent-wash)] px-[11px] font-[family-name:var(--font-ui)] text-[10px] uppercase tracking-[0.05em] text-[var(--primary)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_24%,transparent)]"
+              className="inline-flex h-8 items-center rounded-none bg-[var(--heading)] px-[11px] font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.05em] text-[var(--background)]"
             >
               Studio
             </span>
             <Link
               to="/"
-              className="hidden h-8 items-center gap-1 rounded-full px-[11px] font-[family-name:var(--font-ui)] text-[10px] uppercase tracking-[0.05em] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--heading)] sm:inline-flex"
+              className="hidden h-8 items-center gap-1 rounded-none px-[11px] font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.05em] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--heading)] sm:inline-flex"
             >
               <span>Portal</span>
             </Link>
           </nav>
         </div>
 
-        {/* Center: inline search bar with ⌘K keycaps (filters list live or opens Command Dock) */}
+        {/* Center: 0px inline search bar with ⌘K keycaps */}
         <div className="relative hidden max-w-[340px] flex-1 md:block">
           <PixelSearchIcon
-            size={14}
-            className="pointer-events-none absolute top-1/2 left-[13px] -translate-y-1/2 text-[var(--faint)]"
+            size={13}
+            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-[var(--faint)]"
           />
           <input
             type="search"
@@ -730,13 +724,13 @@ function StudioPage() {
             }
             placeholder="Search docs, folders…"
             aria-label="Search Studio"
-            className="h-[34px] w-full rounded-full border border-[var(--border)] bg-[var(--card)] pr-[58px] pl-[34px] font-sans text-[12.5px] text-[var(--heading)] placeholder:text-[var(--faint)] transition-colors outline-none focus:border-[var(--primary)]"
+            className="h-[34px] w-full rounded-none border border-[var(--border)] bg-[var(--card)] pr-[54px] pl-8 font-sans text-[12.5px] text-[var(--heading)] placeholder:text-[var(--faint)] transition-colors outline-none focus:border-[var(--primary)]"
           />
           <button
             type="button"
             onClick={() => setCommandBarOpen(true)}
             aria-label="Open command dock"
-            className="absolute top-1/2 right-[9px] inline-flex -translate-y-1/2 cursor-pointer items-center gap-0.5"
+            className="absolute top-1/2 right-2 inline-flex -translate-y-1/2 cursor-pointer items-center gap-0.5"
           >
             <Kbd>⌘</Kbd>
             <Kbd>K</Kbd>
@@ -804,7 +798,7 @@ function StudioPage() {
                 <span className="font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.05em] text-[var(--muted-foreground)]">
                   Theme
                 </span>
-                <ThemeSwitch value={theme} onChange={handleSelectTheme} />
+                <ThemeSwitch value={theme} onChange={handleSelectTheme} size="sm" />
               </div>
 
               <div className="flex items-center justify-between border-t border-[var(--border)] px-1.5 pt-2.5 pb-1">
@@ -1012,29 +1006,13 @@ function StudioPage() {
               </div>
 
               {inspectorMode === 'inspector' ? (
-                /* Exact Inspector layout from dashboard-example.html */
+                /* Docs App v44 Inspector layout */
                 <div className="flex flex-col gap-[13px] px-[22px] py-5">
-                {/* 16:9 sharp 0px cover stage matching dashboard-example.html — click to open Preview */}
-                <button
-                  type="button"
+                {/* 16:9 sharp 0px type-aware live miniature cover — click to open Preview */}
+                <StudioCoverPreview
+                  doc={selectedMeta}
                   onClick={() => setInspectorMode('preview')}
-                  aria-label={`Preview ${selectedMeta.title}`}
-                  className="group relative flex aspect-video w-full cursor-pointer flex-col items-center justify-center rounded-none border border-transparent bg-[#ff5a00] p-4 text-center text-white transition-opacity hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-[12px] left-3 text-white"
-                  >
-                    <PixelBrandLogo size={15} />
-                  </span>
-
-                  <span className="mb-1 font-sans text-[10.5px] font-medium leading-[1.2] text-white/85">
-                    Shared by Harrison
-                  </span>
-                  <b className="max-w-[92%] font-sans text-[22px] font-extrabold leading-none tracking-[-0.04em] text-white">
-                    {selectedMeta.title}
-                  </b>
-                </button>
+                />
 
                 {/* Metadata strip: [.cmd-type + DATE] --- [st-badge] */}
                 <div className="flex items-center justify-between gap-2 font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.06em] text-[var(--faint)]">
@@ -1073,10 +1051,10 @@ function StudioPage() {
                   <StatusBadge status={selectedMeta.status} showLock />
                 </div>
 
-                {/* Status & Access fields built on shadcn InputGroup with always-visible pixel copy controls */}
-                <div className="flex flex-col divide-y divide-[var(--border)] border border-[var(--border)]">
+                {/* Status & Access fields with hover-reveal centered 22×22px copy control + TextMorph */}
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] border border-[var(--border)]">
                   {selectedMeta.status === 'draft' ? (
-                    <SharePlainRow label="Public" value="404 · Studio only" />
+                    <SharePlainRow label="Public" value="404 · Studio only" first />
                   ) : (
                     <>
                       <ShareCopyRow
@@ -1084,6 +1062,7 @@ function StudioPage() {
                         value={shareDisplayLink}
                         copied={copiedField === 'link'}
                         onCopy={() => void handleCopyValue('link', shareFullUrl)}
+                        first
                       />
                       <SharePlainRow
                         label={
@@ -1352,7 +1331,7 @@ function StudioPage() {
             </Select>
           </div>
 
-          {/* Removable active filter chips */}
+          {/* Removable active filter chips (0px Swiss) */}
           {activeChips.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5">
               {activeChips.map((chip) => (
@@ -1361,10 +1340,10 @@ function StudioPage() {
                   type="button"
                   onClick={chip.onRemove}
                   aria-label={`Remove ${chip.label} filter`}
-                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent-wash)] px-2.5 font-[family-name:var(--font-ui)] text-[9px] uppercase tracking-[0.04em] text-[var(--primary)] transition-colors hover:bg-[var(--accent-wash-strong)]"
+                  className="inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-none bg-[var(--accent-wash)] px-2 font-[family-name:var(--font-ui)] text-[9px] uppercase tracking-[0.04em] text-[var(--primary)] transition-colors hover:bg-[var(--accent-wash-strong)]"
                 >
                   <span>{chip.label}</span>
-                  <PixelCloseIcon size={14} />
+                  <PixelCloseIcon size={12} />
                 </button>
               ))}
               {activeChips.length > 1 ? (
@@ -1416,12 +1395,12 @@ function StudioPage() {
                       setIsFullscreen(true)
                     }}
                     className={cn(
-                      'relative grid h-12 w-full cursor-pointer grid-cols-[minmax(0,1fr)_88px_42px] items-center gap-2.5 rounded-none border px-[13px] text-left font-sans text-[13.5px] transition-[background-color,border-color] duration-150 sm:grid-cols-[minmax(0,1fr)_98px_64px_66px_42px]',
+                      'relative grid h-[50px] w-full cursor-pointer grid-cols-[minmax(0,1fr)_88px_42px] items-center gap-2.5 rounded-none border px-[13px] text-left font-sans text-[13.5px] transition-[background-color,border-color] duration-150 sm:grid-cols-[minmax(0,1fr)_98px_64px_66px_42px]',
                       'before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:content-[""]',
-                      'focus-visible:outline-2 focus-visible:outline-[var(--primary)]',
+                      'focus-visible:outline-[1.5px] focus-visible:outline-[var(--primary)]',
                       isSelected
                         ? 'border-[color-mix(in_srgb,var(--primary)_38%,transparent)] bg-[var(--surface-hover)] before:bg-[var(--primary)]'
-                        : 'border-[var(--border)] bg-[var(--background)] hover:bg-[var(--surface)] before:bg-transparent',
+                        : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--surface)] before:bg-transparent',
                     )}
                   >
                     <b className="block truncate font-semibold text-[var(--heading)]">
@@ -1473,55 +1452,87 @@ function ShareCopyRow({
   value,
   copied,
   onCopy,
+  first = false,
 }: {
   label: string
   value: string
   copied: boolean
   onCopy: () => void
+  first?: boolean
 }) {
   return (
-    <InputGroup className="h-9 border-0 bg-[var(--card)]">
-      <InputGroupAddon align="inline-start" className="w-[66px] justify-start">
-        <InputGroupText>{label}</InputGroupText>
-      </InputGroupAddon>
-      <InputGroupInput
-        readOnly
-        value={value}
-        aria-label={label}
-        onClick={(e) => {
-          e.currentTarget.select()
-          onCopy()
-        }}
-        className="cursor-pointer truncate"
-      />
-      <InputGroupAddon align="inline-end">
-        <InputGroupButton
-          onClick={onCopy}
+    <>
+      <div
+        className={cn(
+          'flex items-center border-r border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.07em] text-[var(--faint)]',
+          !first && 'border-t border-[var(--border)]',
+        )}
+      >
+        {label}
+      </div>
+      <div
+        onClick={onCopy}
+        className={cn(
+          'group/share flex min-w-0 cursor-pointer items-center justify-between gap-2 bg-[var(--card)] px-2.5 py-1.5 transition-colors hover:bg-[var(--accent-wash)]',
+          !first && 'border-t border-[var(--border)]',
+        )}
+      >
+        <span className="min-w-0 truncate font-mono text-[12px] font-medium text-[var(--foreground)]">
+          {value}
+        </span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onCopy()
+          }}
           aria-label={copied ? `Copied ${label}` : `Copy ${label}`}
           title={copied ? 'Copied' : `Copy ${label}`}
           className={cn(
+            'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-none border-0 bg-transparent font-[family-name:var(--font-ui)] text-[9px] uppercase tracking-[0.04em] transition-opacity duration-120 focus-visible:opacity-100 focus-visible:outline-[1.5px] focus-visible:outline-[var(--primary)]',
             copied
-              ? 'text-[var(--status-live)] hover:text-[var(--status-live)]'
-              : 'text-[var(--muted-foreground)] hover:text-[var(--heading)]',
+              ? 'h-[22px] w-auto gap-1 px-1 text-[var(--status-live)] opacity-100'
+              : 'h-[22px] w-[22px] p-0 text-[var(--primary)] opacity-0 group-hover/share:opacity-100 group-focus-within/share:opacity-100',
           )}
         >
-          {copied ? <PixelCheckIcon size={14} /> : <PixelCopyIcon size={14} />}
-        </InputGroupButton>
-      </InputGroupAddon>
-    </InputGroup>
+          {copied ? <PixelCheckIcon size={12} /> : <PixelCopyIcon size={12} />}
+          {copied ? <TextMorph>Copied</TextMorph> : null}
+        </button>
+      </div>
+    </>
   )
 }
 
-function SharePlainRow({ label, value }: { label: string; value: string }) {
+function SharePlainRow({
+  label,
+  value,
+  first = false,
+}: {
+  label: string
+  value: string
+  first?: boolean
+}) {
   return (
-    <InputGroup className="h-9 border-0 bg-[var(--card)]">
-      <InputGroupAddon align="inline-start" className="w-[66px] justify-start">
-        <InputGroupText>{label}</InputGroupText>
-      </InputGroupAddon>
-      <span className="min-w-0 flex-1 truncate px-2.5 font-mono text-[12px] font-medium text-[var(--foreground)]">
-        {value}
-      </span>
-    </InputGroup>
+    <>
+      <div
+        className={cn(
+          'flex items-center border-r border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.07em] text-[var(--faint)]',
+          !first && 'border-t border-[var(--border)]',
+        )}
+      >
+        {label}
+      </div>
+      <div
+        className={cn(
+          'flex min-w-0 items-center bg-[var(--card)] px-2.5 py-1.5',
+          !first && 'border-t border-[var(--border)]',
+        )}
+      >
+        <span className="min-w-0 truncate font-mono text-[12px] font-medium text-[var(--foreground)]">
+          {value}
+        </span>
+      </div>
+    </>
   )
 }
 

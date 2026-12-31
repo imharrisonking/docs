@@ -30,7 +30,7 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       className={cn(
-        'inline-flex cursor-pointer items-center justify-between gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] pl-3 pr-2.5 font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.04em] text-[var(--heading)] whitespace-nowrap transition-[background-color,border-color] duration-150 outline-none',
+        'inline-flex cursor-pointer items-center justify-between gap-2 rounded-none border border-[var(--border)] bg-[var(--card)] pl-3 pr-2.5 font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.04em] text-[var(--heading)] whitespace-nowrap transition-[background-color,border-color] duration-150 outline-none',
         'hover:border-[color-mix(in_srgb,var(--primary)_45%,transparent)] hover:bg-[var(--surface)]',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]',
         'disabled:cursor-not-allowed disabled:opacity-50',
@@ -66,7 +66,7 @@ function SelectContent({
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            'min-w-[148px] max-h-72 overflow-y-auto rounded-[14px] border border-[var(--border)] bg-[var(--popover)] p-1.5 text-[var(--popover-foreground)] shadow-[var(--popover-shadow)] outline-none',
+            'min-w-[148px] max-h-72 overflow-y-auto rounded-none border border-[var(--border)] bg-[var(--popover)] p-1.5 text-[var(--popover-foreground)] shadow-[var(--popover-shadow)] outline-none',
             'origin-[var(--transform-origin)] transition-[opacity,transform] duration-150 ease-out data-[starting-style]:-translate-y-1 data-[starting-style]:opacity-0 data-[ending-style]:-translate-y-1 data-[ending-style]:opacity-0 motion-reduce:transition-none',
             className,
           )}
@@ -90,7 +90,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        'relative flex cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2.5 py-1.5 font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.04em] text-[var(--foreground)] outline-none select-none transition-colors',
+        'relative flex cursor-pointer items-center justify-between gap-2 rounded-none px-2.5 py-1.5 font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.04em] text-[var(--foreground)] outline-none select-none transition-colors',
         'data-[highlighted]:bg-[var(--accent-wash)] data-[highlighted]:text-[var(--primary)]',
         'data-[selected]:text-[var(--heading)]',
         className,
@@ -123,7 +123,7 @@ export const PillSelect = React.forwardRef<HTMLSelectElement, PillSelectProps>(
         ref={ref}
         data-slot="pill-select"
         className={cn(
-          'portfolio-select cursor-pointer rounded-full border border-[var(--border)] bg-[var(--card)] pl-3 font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.05em] text-[var(--heading)] transition-colors hover:bg-[var(--surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50',
+          'portfolio-select cursor-pointer rounded-none border border-[var(--border)] bg-[var(--card)] pl-3 font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.05em] text-[var(--heading)] transition-colors hover:bg-[var(--surface)] focus-visible:outline-[1.5px] focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)] disabled:cursor-not-allowed disabled:opacity-50',
           compact ? 'h-7' : 'h-8',
           className,
         )}

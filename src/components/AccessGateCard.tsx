@@ -77,7 +77,7 @@ export function AccessGateCard({
       data-slot="access-gate-card"
       data-variant={variant}
       className={cn(
-        'w-full max-w-[340px] rounded-[14px] bg-[var(--surface)] p-[26px]',
+        'w-full max-w-[360px] rounded-none border border-[var(--border)] bg-[var(--card)] p-[26px] shadow-[var(--sheet-shadow)]',
         className,
       )}
     >
@@ -148,7 +148,7 @@ export function AccessGateCard({
         {error ? (
           <p
             role="alert"
-            className="rounded-[10px] border border-[var(--destructive-border)] bg-[var(--destructive-bg)] px-3 py-2 text-xs text-[var(--destructive)]"
+            className="rounded-none border border-[var(--destructive-border)] bg-[var(--destructive-bg)] px-3 py-2 text-xs text-[var(--destructive)]"
           >
             {error}
           </p>
@@ -157,7 +157,7 @@ export function AccessGateCard({
         {previewNotice ? (
           <p
             role="status"
-            className="rounded-[10px] border border-[var(--border)] bg-[var(--background)] px-3 py-2 font-[family-name:var(--font-ui)] text-[10px] leading-relaxed uppercase tracking-[0.04em] text-[var(--muted-foreground)]"
+            className="rounded-none border border-[var(--border)] bg-[var(--background)] px-3 py-2 font-[family-name:var(--font-ui)] text-[10px] leading-relaxed uppercase tracking-[0.04em] text-[var(--muted-foreground)]"
           >
             {variant === 'email' ? 'Email' : 'Passcode'} gate verification is
             not enabled on this document yet.

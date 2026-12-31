@@ -30,6 +30,7 @@ import {
   PixelExternalIcon,
   PixelFullscreenIcon,
   PixelMoreIcon,
+  PixelSparkleIcon,
 } from '~/components/ui/pixel-icons'
 import { Popover, PopoverContent, PopoverTrigger } from '~/components/ui/popover'
 import {
@@ -39,6 +40,7 @@ import {
   StatusBadge,
   TypeBadge,
 } from '~/components/ui/portfolio-primitives'
+import { TextMorph } from '~/components/ui/text-morph'
 import { useDocSounds, useDocSoundsPref } from '~/lib/doc-sounds'
 import {
   getAssetFormatLabel,
@@ -53,9 +55,9 @@ import {
 import {
   clampSizeDelta,
   READER_BASE_SIZE_PX,
-  useReaderFontPref,
   useReaderSizeDeltaPref,
-  type ReaderFont,
+  useReaderWidthPref,
+  type ReaderWidth,
 } from '~/lib/reader-prefs'
 import { useTheme, type ThemeMode } from '~/lib/theme'
 import { cn } from '~/lib/utils'
@@ -63,7 +65,7 @@ import { cn } from '~/lib/utils'
 const IFRAME_SANDBOX =
   'allow-scripts allow-same-origin allow-forms allow-popups'
 
-type ArtifactViewMode = 'default' | 'fullscreen' | 'nested'
+type ArtifactViewMode = 'default' | 'fullscreen'
 
 export interface DocPreviewProps {
   doc: DocRecord
@@ -132,8 +134,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 /**
  * Attaches a keydown handler to both the parent window and a same-origin
- * iframe's contentWindow so artifact presentation shortcuts (`F`, `⇧F`, `Esc`,
- * `⇧Esc`) keep working after the reader clicks inside the iframe.
+ * iframe's contentWindow so artifact presentation shortcuts (`F`, `Esc`)
+ * keep working after the reader clicks inside the iframe.
  */
 function useArtifactShortcutBridge({
   enabled,
@@ -182,7 +184,7 @@ function MarkdownDocView({
     null,
   )
 
-  const [fontFamily, setFontFamily] = useReaderFontPref()
+  const [sheetWidth, setSheetWidth] = useReaderWidthPref()
   const [sizeDelta, setSizeDelta] = useReaderSizeDeltaPref()
   const [soundsEnabled, setSoundsEnabled] = useDocSoundsPref()
   const [moreOpen, setMoreOpen] = useState(false)
@@ -191,16 +193,25 @@ function MarkdownDocView({
   const cmdOpenRef = useRef(false)
 
   const [copiedMd, setCopiedMd] = useState(false)
-  const [copyBlurring, setCopyBlurring] = useState(false)
+  const [savedMd, setSavedMd] = useState(false)
+  const copyTimerRef = useRef<number | null>(null)
+  const saveTimerRef = useRef<number | null>(null)
   const [isScrolled, setIsScrolled] = useState(false)
 
-  const { playMenuToggle, playClick, playEnableClick, playTick } =
+  const { playMenuToggle, playClick, playEnableClick, playZoom, playTick } =
     useDocSounds(soundsEnabled)
 
   const baseSizePx = READER_BASE_SIZE_PX
   const fontSizePx = baseSizePx + sizeDelta
   const docScale = fontSizePx / baseSizePx
   const sizePercent = Math.round(docScale * 100)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+      if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     if (embedded) {
@@ -237,18 +248,12 @@ function MarkdownDocView({
     try {
       await navigator.clipboard.writeText(doc.content)
       playClick()
-      setCopyBlurring(true)
-      window.setTimeout(() => {
-        setCopiedMd(true)
-        setCopyBlurring(false)
-      }, 110)
-      window.setTimeout(() => {
-        setCopyBlurring(true)
-      }, 1800)
-      window.setTimeout(() => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+      setCopiedMd(true)
+      copyTimerRef.current = window.setTimeout(() => {
         setCopiedMd(false)
-        setCopyBlurring(false)
-      }, 1910)
+        copyTimerRef.current = null
+      }, 1600)
     } catch {
       setCopiedMd(false)
     }
@@ -268,15 +273,21 @@ function MarkdownDocView({
     link.click()
     link.remove()
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current)
+    setSavedMd(true)
+    saveTimerRef.current = window.setTimeout(() => {
+      setSavedMd(false)
+      saveTimerRef.current = null
+    }, 1600)
   }, [doc.content, doc.slug, playClick])
 
-  const handleChangeFont = useCallback(
-    (next: ReaderFont) => {
-      if (next === fontFamily) return
-      setFontFamily(next)
+  const handleChangeWidth = useCallback(
+    (next: ReaderWidth) => {
+      if (next === sheetWidth) return
+      setSheetWidth(next)
       playClick()
     },
-    [fontFamily, setFontFamily, playClick],
+    [sheetWidth, setSheetWidth, playClick],
   )
 
   const handleSetSizeDelta = useCallback(
@@ -349,7 +360,7 @@ function MarkdownDocView({
     [playClick, setMoreMenuOpen, setCommandPaletteOpen],
   )
 
-  // Reader keyboard shortcuts matching document-example.html (disabled in embedded Studio pane)
+  // Reader keyboard shortcuts (disabled in embedded Studio pane)
   useEffect(() => {
     if (embedded) return
     function onKeyDown(event: KeyboardEvent) {
@@ -383,7 +394,7 @@ function MarkdownDocView({
     setCommandPaletteOpen,
   ])
 
-  // Play click-soft when user copies highlighted document text (⌘C / Ctrl+C / context menu)
+  // Play click-soft when user copies highlighted document text
   useEffect(() => {
     if (embedded) return
     function onCopy() {
@@ -405,20 +416,20 @@ function MarkdownDocView({
       {/* Sticky/fixed Document Toolbar with glass blur and scroll-triggered hairline border */}
       <header
         className={cn(
-          'top-0 z-30 h-[54px] border-b bg-[color-mix(in_srgb,var(--background)_72%,transparent)] backdrop-blur-md backdrop-saturate-150 transition-colors duration-200',
+          'top-0 z-30 h-[54px] border-b bg-[color-mix(in_srgb,var(--background)_74%,transparent)] backdrop-blur-md backdrop-saturate-150 transition-colors duration-200',
           embedded ? 'sticky' : 'fixed inset-x-0',
           isScrolled ? 'border-[var(--border)]' : 'border-transparent',
         )}
       >
-        <div className="flex h-full items-center justify-between gap-3 px-4 sm:px-5">
+        <div className="flex h-full items-center justify-between gap-3 px-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
             {!embedded ? <BrandStarLink /> : null}
 
             <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="truncate font-sans text-[13.5px] font-semibold leading-tight text-[var(--heading)]">
+              <span className="truncate font-sans text-[13.5px] font-semibold leading-tight tracking-[-0.01em] text-[var(--heading)]">
                 {doc.title}
               </span>
-              <span className="hidden truncate font-[family-name:var(--font-ui)] text-[11px] uppercase tracking-[0.04em] text-[var(--faint)] sm:block">
+              <span className="hidden truncate font-[family-name:var(--font-ui)] text-[10px] uppercase tracking-[0.04em] text-[var(--faint)] sm:block">
                 Harrison King
                 {doc.date ? ` · ${doc.date}` : ''}
                 {` · ${readingMinutes} min read`}
@@ -435,7 +446,7 @@ function MarkdownDocView({
               title={copiedMd ? 'Copied' : 'Copy .md (C)'}
               className={cn(
                 'h-8 w-8 px-0 lg:h-[30px] lg:w-auto',
-                embedded ? 'lg:px-2.5' : 'lg:pr-[6px] lg:pl-[11px]',
+                embedded ? 'lg:px-2' : 'lg:pr-1.5 lg:pl-2.5',
               )}
             >
               {copiedMd ? (
@@ -443,14 +454,9 @@ function MarkdownDocView({
               ) : (
                 <PixelCopyIcon size={14} />
               )}
-              <span
-                className={cn(
-                  'morph-label hidden lg:inline-block',
-                  copyBlurring && 'blurring',
-                )}
-              >
-                {copiedMd ? 'Copied' : 'Copy .md'}
-              </span>
+              <TextMorph className="hidden lg:inline-flex">
+                {copiedMd ? 'COPIED' : 'Copy .md'}
+              </TextMorph>
               {!embedded ? <Kbd className="hidden lg:inline-flex">C</Kbd> : null}
             </Button>
 
@@ -461,12 +467,18 @@ function MarkdownDocView({
               aria-label="Download markdown file"
               title="Download .md (D)"
               className={cn(
-                'hidden h-8 w-8 px-0 sm:inline-flex lg:h-[30px] lg:w-auto',
-                embedded ? 'lg:px-2.5' : 'lg:pr-[6px] lg:pl-[11px]',
+                'hidden h-8 w-8 px-0 lg:inline-flex lg:h-[30px] lg:w-auto',
+                embedded ? 'lg:px-2' : 'lg:pr-1.5 lg:pl-2.5',
               )}
             >
-              <PixelDownloadIcon size={14} />
-              <span className="hidden lg:inline">Download .md</span>
+              {savedMd ? (
+                <PixelCheckIcon size={14} className="text-[var(--status-live)]" />
+              ) : (
+                <PixelDownloadIcon size={14} />
+              )}
+              <TextMorph className="hidden lg:inline-flex">
+                {savedMd ? 'SAVED' : 'Download .md'}
+              </TextMorph>
               {!embedded ? <Kbd className="hidden lg:inline-flex">D</Kbd> : null}
             </Button>
 
@@ -478,27 +490,31 @@ function MarkdownDocView({
                 render={
                   <Button
                     size="sm"
-                    variant={moreOpen ? 'accent' : 'ghost'}
+                    variant="ghost"
                     aria-label="Reader settings"
                     title="More settings (⌘K)"
                     className={cn(
                       'h-8 w-8 px-0 lg:h-[30px] lg:w-auto',
-                      embedded ? 'lg:px-2.5' : 'lg:pr-[6px] lg:pl-[11px]',
+                      embedded ? 'lg:px-2' : 'lg:pr-1.5 lg:pl-2.5',
+                      moreOpen && 'bg-[var(--surface)]',
                     )}
                   >
                     <PixelMoreIcon size={14} />
                     <span className="hidden lg:inline">More</span>
                     {!embedded ? (
-                      <Kbd className="hidden lg:inline-flex">⌘K</Kbd>
+                      <span className="hidden items-center gap-0.5 lg:inline-flex">
+                        <Kbd>⌘</Kbd>
+                        <Kbd>K</Kbd>
+                      </span>
                     ) : null}
                   </Button>
                 }
               />
 
-              <PopoverContent align="end" className="w-[308px] space-y-3 p-3.5">
+              <PopoverContent align="end" className="w-[288px] space-y-2.5 p-3">
                 <ReaderSettingsRows
-                  fontFamily={fontFamily}
-                  onChangeFont={handleChangeFont}
+                  sheetWidth={sheetWidth}
+                  onChangeWidth={handleChangeWidth}
                   sizeDelta={sizeDelta}
                   sizePercent={sizePercent}
                   onChangeSizeDelta={handleSetSizeDelta}
@@ -508,18 +524,38 @@ function MarkdownDocView({
                   onChangeSounds={handleChangeSounds}
                 />
 
-                {/* Mobile-only Download Markdown action (header button is hidden below sm) */}
-                <div className="border-t border-[var(--border)] pt-2.5 sm:hidden">
+                {/* No-op placeholder for follow-up Open in assistant issue */}
+                <div className="border-t border-[var(--border)] pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // Placeholder button — wired in a follow-up issue.
+                    }}
+                    className="flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-none px-2 font-[family-name:var(--font-ui)] text-[10px] uppercase tracking-[0.04em] text-[var(--heading)] transition-colors hover:bg-[var(--accent-wash)] hover:text-[var(--primary)] focus-visible:outline-[1.5px] focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <PixelSparkleIcon
+                        size={12}
+                        className="text-[var(--muted-foreground)]"
+                      />
+                      <span>Open in assistant</span>
+                    </span>
+                    <Kbd>A</Kbd>
+                  </button>
+                </div>
+
+                {/* Mobile/tablet Download Markdown action (header button is hidden below lg) */}
+                <div className="border-t border-[var(--border)] pt-2 lg:hidden">
                   <button
                     type="button"
                     onClick={() => {
                       handleDownloadMarkdown()
                       setMoreMenuOpen(false, false)
                     }}
-                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-[8px] px-2 py-1.5 font-[family-name:var(--font-ui)] text-[10.5px] uppercase tracking-[0.05em] text-[var(--heading)] transition-colors hover:bg-[var(--accent-wash)] hover:text-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]"
+                    className="flex h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-none px-2 font-[family-name:var(--font-ui)] text-[10px] uppercase tracking-[0.04em] text-[var(--heading)] transition-colors hover:bg-[var(--accent-wash)] hover:text-[var(--primary)] focus-visible:outline-[1.5px] focus-visible:outline-offset-1 focus-visible:outline-[var(--primary)]"
                   >
                     <span className="inline-flex items-center gap-2">
-                      <PixelDownloadIcon size={14} />
+                      <PixelDownloadIcon size={13} />
                       <span>Download Markdown</span>
                     </span>
                     <span className="text-[9.5px] text-[var(--faint)]">.md</span>
@@ -528,8 +564,8 @@ function MarkdownDocView({
 
                 {/* Sections list at bottom of More popover on mobile/tablet */}
                 {sections.length > 0 ? (
-                  <div className="border-t border-[var(--border)] pt-2.5 xl:hidden">
-                    <p className="mb-1.5 font-[family-name:var(--font-ui)] text-[9px] uppercase tracking-[0.08em] text-[var(--faint)]">
+                  <div className="border-t border-[var(--border)] pt-2 lg:hidden">
+                    <p className="mb-1 px-2 font-[family-name:var(--font-ui)] text-[9px] uppercase tracking-[0.08em] text-[var(--faint)]">
                       Sections
                     </p>
                     <nav
@@ -542,7 +578,7 @@ function MarkdownDocView({
                           type="button"
                           onClick={() => jumpToSection(section.id)}
                           className={cn(
-                            'flex w-full cursor-pointer items-center gap-2 rounded-[8px] px-2 py-1.5 text-left text-[12.5px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--accent-wash)] hover:text-[var(--heading)]',
+                            'flex w-full cursor-pointer items-center gap-2 rounded-none px-2 py-1.5 text-left text-[12.5px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--accent-wash)] hover:text-[var(--heading)]',
                             section.level === 3 && 'pl-5',
                           )}
                         >
@@ -561,11 +597,21 @@ function MarkdownDocView({
         </div>
       </header>
 
-      {/* Canvas-flush reading flow on mobile (< sm); square 0px A4 paper sheet (210mm × 297mm, 794px max width) at sm+ */}
-      <div className="mx-auto w-full max-w-[1360px] px-8 pt-6 pb-20 sm:px-6 sm:pt-7 sm:pb-24">
-        <main className="mx-auto w-full max-w-[794px] sm:aspect-[210/297] sm:rounded-none sm:border sm:border-[var(--border)] sm:bg-[var(--card)] sm:px-[60px] sm:pt-[56px] sm:pb-[68px] sm:shadow-[var(--sheet-shadow)] md:px-[84px]">
+      {/* Painted --background desk wrapper so mix-blend-mode cursor inverts cleanly over margins.
+          Below 640px: edge-to-edge sheet with 20px horizontal gutters.
+          At sm+: crisp 0px bordered paper sheet (Normal 794px | Wide 900px). */}
+      <div className="mx-auto w-full max-w-[1360px] bg-[var(--background)] px-0 pt-0 pb-[72px] sm:px-6 sm:pt-7 sm:pb-24 lg:pr-24 xl:px-6">
+        <main
+          className={cn(
+            'mx-auto w-full bg-[var(--card)] px-5 pt-5 pb-14 transition-[max-width] duration-200 sm:rounded-none sm:border sm:border-[var(--border)] sm:px-[60px] sm:pt-[56px] sm:pb-[68px] sm:shadow-[var(--sheet-shadow)] md:px-[84px]',
+            sheetWidth === 'wide' ? 'sm:max-w-[900px]' : 'sm:max-w-[794px]',
+          )}
+        >
           <article>
-            <header className="mb-9 flex flex-col items-center pt-5 text-center sm:mb-11 sm:pt-3">
+            <header
+              data-cursor-selectable="true"
+              className="mb-9 flex flex-col items-center pt-3 text-center sm:mb-11"
+            >
               <div className="mb-5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 font-[family-name:var(--font-ui)] text-[11px] uppercase tracking-[0.06em] text-[var(--faint)]">
                 <StatusBadge status={doc.status} showLock />
                 {doc.date ? <span>{doc.date}</span> : null}
@@ -574,7 +620,7 @@ function MarkdownDocView({
 
               <h1
                 className={cn(
-                  'm-0 max-w-[600px] text-balance font-serif text-4xl font-normal leading-[1.12] tracking-[-0.02em] text-[var(--heading)]',
+                  'm-0 max-w-[600px] text-balance font-serif text-[30px] font-normal leading-[1.12] tracking-[-0.02em] text-[var(--heading)] sm:text-4xl',
                   doc.description && 'mb-4',
                 )}
                 style={
@@ -590,17 +636,16 @@ function MarkdownDocView({
 
               {doc.description ? (
                 <p
-                  className={cn(
-                    'm-0 max-w-[500px] text-balance text-sm leading-[1.85] text-[var(--muted-foreground)]',
-                    fontFamily === 'sans' ? 'font-sans' : 'font-serif',
-                  )}
-                  style={
-                    sizeDelta !== 0
+                  className="m-0 max-w-[500px] text-balance font-[family-name:var(--font-prose)] text-sm leading-[1.85] text-[var(--muted-foreground)]"
+                  style={{
+                    fontVariationSettings:
+                      "'FLAR' var(--commissioner-flar), 'VOLM' var(--commissioner-volm)",
+                    ...(sizeDelta !== 0
                       ? {
                           fontSize: `calc(var(--text-sm, 0.875rem) * ${docScale})`,
                         }
-                      : undefined
-                  }
+                      : {}),
+                  }}
                 >
                   {doc.description}
                 </p>
@@ -620,15 +665,15 @@ function MarkdownDocView({
 
             <MarkdownRenderer
               content={doc.content}
-              fontFamily={fontFamily}
               fontSizePx={fontSizePx}
               onCodeCopy={playClick}
+              onFigureZoom={playZoom}
             />
           </article>
         </main>
       </div>
 
-      {/* Desktop Vernier ruler + mobile/tablet fixed top scroll progress bar */}
+      {/* Desktop Vernier ruler (>= 1024px) + mobile/tablet 2px top bar & 44×44px outline button (< 1024px) */}
       {!embedded ? (
         <VernierScrollbar
           sections={sections}
@@ -638,7 +683,7 @@ function MarkdownDocView({
         />
       ) : null}
 
-      {/* Top-anchored shadcn Command palette matching document-example.html (⌘K) */}
+      {/* Top-anchored Command palette (⌘K) */}
       {!embedded ? (
         <CommandDialog
           open={cmdOpen}
@@ -684,14 +729,18 @@ function MarkdownDocView({
                   </CommandShortcut>
                 </CommandItem>
                 <CommandItem
-                  value="Switch Serif Sans body typography font"
+                  value="Switch Normal Wide sheet width reading layout"
                   onSelect={() => {
-                    handleChangeFont(fontFamily === 'serif' ? 'sans' : 'serif')
+                    handleChangeWidth(
+                      sheetWidth === 'wide' ? 'normal' : 'wide',
+                    )
                     setCommandPaletteOpen(false, false)
                   }}
                 >
-                  <span>Switch Serif / Sans body</span>
-                  <CommandShortcut>Typography</CommandShortcut>
+                  <span>
+                    Switch to {sheetWidth === 'wide' ? 'Normal (794px)' : 'Wide (900px)'} width
+                  </span>
+                  <CommandShortcut>Width</CommandShortcut>
                 </CommandItem>
                 <CommandItem
                   value="Increase larger bigger font size A+"
@@ -791,44 +840,24 @@ function MarkdownDocView({
 }
 
 /**
- * Floating top-right exit pill HUD shown when HTML artifacts collapse chrome
- * into `Full screen [F]` or `Nested iframe [⇧F]` presentation modes.
+ * Floating top-right 0px exit HUD shown when HTML artifacts collapse chrome
+ * into `Full screen [F]` presentation mode.
  */
-function ArtifactExitHud({
-  mode,
-  onExitOne,
-  onExitAll,
-}: {
-  mode: Exclude<ArtifactViewMode, 'default'>
-  onExitOne: () => void
-  onExitAll: () => void
-}) {
+function ArtifactExitHud({ onExit }: { onExit: () => void }) {
   return (
     <div
       data-slot="artifact-exit-hud"
-      className="fixed top-4 right-4 z-[65] flex items-center gap-1.5"
+      className="fixed top-4 right-4 z-[65] flex items-center"
     >
       <Button
         size="md"
-        onClick={onExitOne}
+        onClick={onExit}
         className="border-[var(--border-strong)] bg-[var(--card)]/95 pr-[6px] pl-[11px] shadow-[var(--popover-shadow)] backdrop-blur-md"
       >
         <PixelExitFullscreenIcon size={14} />
-        <span>{mode === 'nested' ? 'Exit iframe' : 'Exit full screen'}</span>
+        <span>Exit full screen</span>
         <Kbd>ESC</Kbd>
       </Button>
-
-      {mode === 'nested' ? (
-        <Button
-          size="md"
-          variant="solid"
-          onClick={onExitAll}
-          className="pr-[6px] pl-[11px] shadow-[var(--popover-shadow)]"
-        >
-          <span>Exit all</span>
-          <Kbd variant="inverted">⇧ESC</Kbd>
-        </Button>
-      ) : null}
     </div>
   )
 }
@@ -846,7 +875,6 @@ function HtmlArtifactView({
   const [iframeLoadCount, setIframeLoadCount] = useState(0)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const src = getRawEntryUrl(doc, rawBasePath)
-  const allowNested = doc.type !== 'canvas'
 
   const handleShortcut = useCallback(
     (event: KeyboardEvent) => {
@@ -856,26 +884,18 @@ function HtmlArtifactView({
       if (event.key === 'Escape') {
         if (viewMode === 'default') return
         event.preventDefault()
-        if (event.shiftKey) {
-          setViewMode('default')
-        } else {
-          setViewMode((prev) => (prev === 'nested' ? 'fullscreen' : 'default'))
-        }
+        setViewMode('default')
         return
       }
 
       if (event.key.toLowerCase() === 'f') {
         event.preventDefault()
-        if (event.shiftKey && allowNested) {
-          setViewMode((prev) => (prev === 'nested' ? 'default' : 'nested'))
-        } else {
-          setViewMode((prev) =>
-            prev === 'fullscreen' ? 'default' : 'fullscreen',
-          )
-        }
+        setViewMode((prev) =>
+          prev === 'fullscreen' ? 'default' : 'fullscreen',
+        )
       }
     },
-    [viewMode, allowNested],
+    [viewMode],
   )
 
   useArtifactShortcutBridge({
@@ -885,7 +905,7 @@ function HtmlArtifactView({
     onKeyDown: handleShortcut,
   })
 
-  const isCollapsedChrome = !embedded && viewMode !== 'default'
+  const isCollapsedChrome = !embedded && viewMode === 'fullscreen'
 
   return (
     <div
@@ -916,9 +936,6 @@ function HtmlArtifactView({
               options={[
                 { value: 'default', label: 'Default' },
                 { value: 'fullscreen', label: 'Full screen', kbd: 'F' },
-                ...(allowNested
-                  ? [{ value: 'nested' as const, label: 'Nested iframe', kbd: '⇧F' }]
-                  : []),
               ]}
             />
             <a
@@ -940,33 +957,11 @@ function HtmlArtifactView({
       ) : null}
 
       {isCollapsedChrome ? (
-        <ArtifactExitHud
-          mode={viewMode}
-          onExitOne={() =>
-            setViewMode((prev) =>
-              prev === 'nested' ? 'fullscreen' : 'default',
-            )
-          }
-          onExitAll={() => setViewMode('default')}
-        />
+        <ArtifactExitHud onExit={() => setViewMode('default')} />
       ) : null}
 
-      <div
-        className={cn(
-          'relative min-h-0 flex-1',
-          viewMode === 'nested' && !embedded
-            ? 'flex items-center justify-center bg-[var(--background)] p-4 sm:p-8'
-            : 'bg-white',
-        )}
-      >
-        <div
-          className={cn(
-            'h-full w-full overflow-hidden bg-white',
-            viewMode === 'nested' &&
-              !embedded &&
-              'max-w-[1280px] rounded-[12px] border border-[var(--border-strong)] shadow-[var(--popover-shadow)]',
-          )}
-        >
+      <div className="relative min-h-0 flex-1 bg-white">
+        <div className="h-full w-full overflow-hidden bg-white">
           <iframe
             ref={iframeRef}
             src={src}
@@ -1002,7 +997,7 @@ function AssetDocView({
   const [iframeLoadCount, setIframeLoadCount] = useState(0)
   const [soundsEnabled] = useDocSoundsPref()
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
-  const { playClick } = useDocSounds(soundsEnabled)
+  const { playClick, playZoom } = useDocSounds(soundsEnabled)
 
   const activeFile = sourceFiles[selectedFileIndex] ?? sourceFiles[0]
   const iframeSrc = getRawEntryUrl(doc, rawBasePath)
@@ -1015,23 +1010,15 @@ function AssetDocView({
       if (event.key === 'Escape') {
         if (viewMode === 'default') return
         event.preventDefault()
-        if (event.shiftKey) {
-          setViewMode('default')
-        } else {
-          setViewMode((prev) => (prev === 'nested' ? 'fullscreen' : 'default'))
-        }
+        setViewMode('default')
         return
       }
 
       if (event.key.toLowerCase() === 'f' && activeTab === 'preview') {
         event.preventDefault()
-        if (event.shiftKey) {
-          setViewMode((prev) => (prev === 'nested' ? 'default' : 'nested'))
-        } else {
-          setViewMode((prev) =>
-            prev === 'fullscreen' ? 'default' : 'fullscreen',
-          )
-        }
+        setViewMode((prev) =>
+          prev === 'fullscreen' ? 'default' : 'fullscreen',
+        )
       }
     },
     [viewMode, activeTab],
@@ -1053,7 +1040,7 @@ function AssetDocView({
   }, [hasSource, hasNotes])
 
   const isCollapsedChrome =
-    !embedded && activeTab === 'preview' && viewMode !== 'default'
+    !embedded && activeTab === 'preview' && viewMode === 'fullscreen'
 
   return (
     <div
@@ -1116,15 +1103,7 @@ function AssetDocView({
       ) : null}
 
       {isCollapsedChrome ? (
-        <ArtifactExitHud
-          mode={viewMode}
-          onExitOne={() =>
-            setViewMode((prev) =>
-              prev === 'nested' ? 'fullscreen' : 'default',
-            )
-          }
-          onExitAll={() => setViewMode('default')}
-        />
+        <ArtifactExitHud onExit={() => setViewMode('default')} />
       ) : null}
 
       <div className="relative min-h-0 flex-1">
@@ -1132,19 +1111,9 @@ function AssetDocView({
           className={cn(
             'h-full w-full',
             activeTab === 'preview' ? 'block' : 'hidden',
-            viewMode === 'nested' &&
-              !embedded &&
-              'flex items-center justify-center bg-[var(--background)] p-4 sm:p-8',
           )}
         >
-          <div
-            className={cn(
-              'h-full w-full overflow-hidden bg-white',
-              viewMode === 'nested' &&
-                !embedded &&
-                'max-w-[1280px] rounded-[12px] border border-[var(--border-strong)] shadow-[var(--popover-shadow)]',
-            )}
-          >
+          <div className="h-full w-full overflow-hidden bg-white">
             <iframe
               ref={iframeRef}
               src={iframeSrc}
@@ -1187,9 +1156,13 @@ function AssetDocView({
         ) : null}
 
         {activeTab === 'notes' && hasNotes ? (
-          <div className="h-full overflow-auto bg-[var(--background)] px-8 pt-6 pb-16 sm:p-8">
-            <div className="mx-auto w-full max-w-[794px] sm:aspect-[210/297] sm:rounded-none sm:border sm:border-[var(--border)] sm:bg-[var(--card)] sm:px-[60px] sm:py-[56px] sm:shadow-[var(--sheet-shadow)] md:px-[84px]">
-              <MarkdownRenderer content={doc.content} onCodeCopy={playClick} />
+          <div className="h-full overflow-auto bg-[var(--background)] px-0 pt-0 pb-16 sm:p-8">
+            <div className="mx-auto w-full max-w-[794px] bg-[var(--card)] px-5 py-6 sm:rounded-none sm:border sm:border-[var(--border)] sm:px-[60px] sm:py-[56px] sm:shadow-[var(--sheet-shadow)] md:px-[84px]">
+              <MarkdownRenderer
+                content={doc.content}
+                onCodeCopy={playClick}
+                onFigureZoom={playZoom}
+              />
             </div>
           </div>
         ) : null}
@@ -1276,9 +1249,9 @@ function ImageAssetView({
               ) : (
                 <PixelCopyIcon size={14} />
               )}
-              <span className="hidden lg:inline">
+              <TextMorph className="hidden lg:inline-flex">
                 {copied ? 'Copied SVG' : 'Copy SVG'}
-              </span>
+              </TextMorph>
             </Button>
           ) : null}
           <a
@@ -1302,8 +1275,8 @@ function ImageAssetView({
         className={cn(
           'flex min-h-0 flex-1 items-center justify-center overflow-auto p-8',
           checkerTone === 'dark'
-            ? 'bg-[#222222] bg-[linear-gradient(45deg,#2a2a2a_25%,transparent_25%),linear-gradient(-45deg,#2a2a2a_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#2a2a2a_75%),linear-gradient(-45deg,transparent_75%,#2a2a2a_75%)] bg-[length:24px_24px] bg-[position:0_0,0_12px,12px_-12px,-12px_0]'
-            : 'bg-[#fafaf7] bg-[linear-gradient(45deg,#ededea_25%,transparent_25%),linear-gradient(-45deg,#ededea_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#ededea_75%),linear-gradient(-45deg,transparent_75%,#ededea_75%)] bg-[length:24px_24px] bg-[position:0_0,0_12px,12px_-12px,-12px_0]',
+            ? 'bg-[#161618] bg-[linear-gradient(45deg,#1e1e21_25%,transparent_25%),linear-gradient(-45deg,#1e1e21_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#1e1e21_75%),linear-gradient(-45deg,transparent_75%,#1e1e21_75%)] bg-[length:24px_24px] bg-[position:0_0,0_12px,12px_-12px,-12px_0]'
+            : 'bg-[#fafafa] bg-[linear-gradient(45deg,#f0f0f2_25%,transparent_25%),linear-gradient(-45deg,#f0f0f2_25%,transparent_25%),linear-gradient(45deg,transparent_75%,#f0f0f2_75%),linear-gradient(-45deg,transparent_75%,#f0f0f2_75%)] bg-[length:24px_24px] bg-[position:0_0,0_12px,12px_-12px,-12px_0]',
         )}
       >
         <img

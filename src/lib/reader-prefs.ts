@@ -1,40 +1,40 @@
 import { useCallback, useEffect, useState } from 'react'
 
-export type ReaderFont = 'serif' | 'sans'
+export type ReaderWidth = 'normal' | 'wide'
 
-export const READER_FONT_KEY = 'docs:reader:font:v2'
+export const READER_WIDTH_KEY = 'docs:reader:width:v1'
 export const READER_SIZE_DELTA_KEY = 'docs:reader:size-delta'
 export const READER_BASE_SIZE_PX = 14
 export const READER_SIZE_DELTA_MIN = -3
 export const READER_SIZE_DELTA_MAX = 5
 
-const READER_FONT_CHANGE_EVENT = 'docs:reader:font-change'
+const READER_WIDTH_CHANGE_EVENT = 'docs:reader:width-change'
 const READER_SIZE_CHANGE_EVENT = 'docs:reader:size-change'
 
 export function clampSizeDelta(value: number): number {
   return Math.min(READER_SIZE_DELTA_MAX, Math.max(READER_SIZE_DELTA_MIN, value))
 }
 
-export function readReaderFontPref(): ReaderFont {
-  if (typeof window === 'undefined') return 'sans'
+export function readReaderWidthPref(): ReaderWidth {
+  if (typeof window === 'undefined') return 'normal'
   try {
-    const raw = window.localStorage.getItem(READER_FONT_KEY)
-    if (raw === 'serif' || raw === 'sans') return raw
-    return 'sans'
+    const raw = window.localStorage.getItem(READER_WIDTH_KEY)
+    if (raw === 'normal' || raw === 'wide') return raw
+    return 'normal'
   } catch {
-    return 'sans'
+    return 'normal'
   }
 }
 
-export function writeReaderFontPref(next: ReaderFont): void {
+export function writeReaderWidthPref(next: ReaderWidth): void {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(READER_FONT_KEY, next)
+    window.localStorage.setItem(READER_WIDTH_KEY, next)
   } catch {
     // Ignore storage failures.
   }
   window.dispatchEvent(
-    new CustomEvent<ReaderFont>(READER_FONT_CHANGE_EVENT, { detail: next }),
+    new CustomEvent<ReaderWidth>(READER_WIDTH_CHANGE_EVENT, { detail: next }),
   )
 }
 
@@ -64,40 +64,43 @@ export function writeReaderSizeDeltaPref(next: number): void {
 }
 
 /**
- * SSR-safe synced hook for reader body typography (`sans` Commissioner Flare vs `serif` Newsreader).
+ * SSR-safe synced hook for reader sheet width (`normal` 794px vs `wide` 900px).
  */
-export function useReaderFontPref(): [ReaderFont, (next: ReaderFont) => void] {
-  const [fontFamily, setFontFamily] = useState<ReaderFont>('sans')
+export function useReaderWidthPref(): [
+  ReaderWidth,
+  (next: ReaderWidth) => void,
+] {
+  const [sheetWidth, setSheetWidth] = useState<ReaderWidth>('normal')
 
   useEffect(() => {
-    setFontFamily(readReaderFontPref())
+    setSheetWidth(readReaderWidthPref())
 
     const onCustom = (event: Event) => {
-      const next = (event as CustomEvent<ReaderFont>).detail
-      if (next === 'serif' || next === 'sans') {
-        setFontFamily(next)
+      const next = (event as CustomEvent<ReaderWidth>).detail
+      if (next === 'normal' || next === 'wide') {
+        setSheetWidth(next)
       }
     }
     const onStorage = (event: StorageEvent) => {
-      if (event.key === READER_FONT_KEY) {
-        setFontFamily(readReaderFontPref())
+      if (event.key === READER_WIDTH_KEY) {
+        setSheetWidth(readReaderWidthPref())
       }
     }
 
-    window.addEventListener(READER_FONT_CHANGE_EVENT, onCustom)
+    window.addEventListener(READER_WIDTH_CHANGE_EVENT, onCustom)
     window.addEventListener('storage', onStorage)
     return () => {
-      window.removeEventListener(READER_FONT_CHANGE_EVENT, onCustom)
+      window.removeEventListener(READER_WIDTH_CHANGE_EVENT, onCustom)
       window.removeEventListener('storage', onStorage)
     }
   }, [])
 
-  const update = useCallback((next: ReaderFont) => {
-    setFontFamily(next)
-    writeReaderFontPref(next)
+  const update = useCallback((next: ReaderWidth) => {
+    setSheetWidth(next)
+    writeReaderWidthPref(next)
   }, [])
 
-  return [fontFamily, update]
+  return [sheetWidth, update]
 }
 
 /**
