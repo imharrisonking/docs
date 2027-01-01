@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   __resetSoundEngineForTests,
   decodeAudioData,
+  installAudioUnlock,
   playSound,
   unlockAudioEngine,
 } from '~/lib/sound-engine'
+import { clickSoftSound } from '~/sounds/click-soft'
 
 const TINY_WAV_URI = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEA'
 
@@ -138,5 +140,93 @@ describe('sound-engine', () => {
 
     const promise = playSound(TINY_WAV_URI, { volume: 0.3 })
     await expect(promise).rejects.toThrow('AudioContext blocked')
+  })
+
+  it('reuses a gesture-primed HTMLAudioElement when Web Audio decodeAudioData fails outside a gesture', async () => {
+    let inUserGesture = false
+    const audiblePlays: Array<{
+      src: string
+      volume: number
+      playbackRate: number
+    }> = []
+    const pauseMock = vi.fn()
+    const created: FakeAudio[] = []
+
+    class FakeAudio {
+      src: string
+      preload = ''
+      muted = false
+      volume = 1
+      playbackRate = 1
+      currentTime = 0
+      onended: (() => void) | null = null
+      unlocked = false
+      pause = pauseMock
+      constructor(src: string) {
+        this.src = src
+        created.push(this)
+      }
+      play = vi.fn(() => {
+        // Mirror Safari: an Audio element may only start outside a gesture if
+        // this exact instance was already unlocked inside a prior user gesture.
+        if (!inUserGesture && !this.unlocked) {
+          return Promise.reject(new Error('NotAllowedError'))
+        }
+        this.unlocked = true
+        if (!this.muted) {
+          audiblePlays.push({
+            src: this.src,
+            volume: this.volume,
+            playbackRate: this.playbackRate,
+          })
+        }
+        return Promise.resolve()
+      })
+    }
+    vi.stubGlobal('Audio', FakeAudio)
+
+    // Simulate Safari rejecting Web Audio decodeAudioData for this asset both
+    // during gesture preload and during subsequent playback.
+    fakeCtx.decodeAudioData.mockRejectedValue(new Error('EncodingError'))
+
+    // Register URI and run unlockAudioEngine inside a simulated user gesture.
+    installAudioUnlock([TINY_WAV_URI])
+    inUserGesture = true
+    unlockAudioEngine()
+    inUserGesture = false
+    await Promise.resolve()
+
+    // Trigger playback asynchronously outside a user gesture.
+    const playback = await playSound(TINY_WAV_URI, {
+      volume: 0.4,
+      playbackRate: 1.34,
+    })
+
+    // Must reuse the single gesture-primed element rather than creating a fresh unblessed one.
+    expect(created).toHaveLength(1)
+    expect(audiblePlays).toEqual([
+      { src: TINY_WAV_URI, volume: 0.4, playbackRate: 1.34 },
+    ])
+
+    playback.stop()
+    expect(pauseMock).toHaveBeenCalled()
+  })
+
+  it('stores valid RIFF and data chunk sizes in click-soft.ts WAV header', () => {
+    const base64 = clickSoftSound.dataUri.split(',')[1]
+    expect(base64).toBeTruthy()
+    const bytes = Buffer.from(base64!, 'base64')
+    expect(bytes.subarray(0, 4).toString('ascii')).toBe('RIFF')
+    expect(bytes.subarray(8, 12).toString('ascii')).toBe('WAVE')
+
+    const riffSize = bytes.readUInt32LE(4)
+    expect(riffSize).toBe(bytes.length - 8)
+    expect(riffSize).not.toBe(0xffffffff)
+
+    const dataIdx = bytes.indexOf(Buffer.from('data'))
+    expect(dataIdx).toBeGreaterThan(12)
+    const dataSize = bytes.readUInt32LE(dataIdx + 4)
+    expect(dataSize).toBe(bytes.length - (dataIdx + 8))
+    expect(dataSize).not.toBe(0xffffffff)
   })
 })

@@ -241,30 +241,12 @@ function DocsPortalPage() {
               </li>
               <li>
                 <a
-                  href={GITHUB_HREF}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[var(--heading)] underline decoration-1 underline-offset-[3px] transition-colors hover:text-[var(--primary)]"
-                >
-                  GitHub
-                </a>
-              </li>
-              <li>
-                <a
                   href={SOURCE_CODE_HREF}
                   target="_blank"
                   rel="noreferrer"
                   className="text-[var(--heading)] underline decoration-1 underline-offset-[3px] transition-colors hover:text-[var(--primary)]"
                 >
                   Source code
-                </a>
-              </li>
-              <li>
-                <a
-                  href={EMAIL_HREF}
-                  className="text-[var(--heading)] underline decoration-1 underline-offset-[3px] transition-colors hover:text-[var(--primary)]"
-                >
-                  Email
                 </a>
               </li>
             </ul>

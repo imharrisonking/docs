@@ -42,6 +42,7 @@ import {
 } from '~/components/ui/portfolio-primitives'
 import { TextMorph } from '~/components/ui/text-morph'
 import { useDocSounds, useDocSoundsPref } from '~/lib/doc-sounds'
+import { unlockAudioEngine } from '~/lib/sound-engine'
 import {
   getAssetFormatLabel,
   getRawEntryUrl,
@@ -245,6 +246,7 @@ function MarkdownDocView({
   )
 
   const handleCopyMarkdown = useCallback(async () => {
+    unlockAudioEngine()
     try {
       await navigator.clipboard.writeText(doc.content)
       playClick()
@@ -873,6 +875,8 @@ function HtmlArtifactView({
 }) {
   const [viewMode, setViewMode] = useState<ArtifactViewMode>('default')
   const [iframeLoadCount, setIframeLoadCount] = useState(0)
+  const [soundsEnabled] = useDocSoundsPref()
+  const { playClick } = useDocSounds(soundsEnabled)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const src = getRawEntryUrl(doc, rawBasePath)
 
@@ -932,7 +936,11 @@ function HtmlArtifactView({
             <SegmentedControl
               ariaLabel="Presentation mode"
               value={viewMode}
-              onChange={setViewMode}
+              onChange={(next) => {
+                if (next === viewMode) return
+                setViewMode(next)
+                playClick()
+              }}
               options={[
                 { value: 'default', label: 'Default' },
                 { value: 'fullscreen', label: 'Full screen', kbd: 'F' },
@@ -1078,8 +1086,10 @@ function AssetDocView({
               ariaLabel="Asset view"
               value={activeTab}
               onChange={(next) => {
+                if (next === activeTab) return
                 setActiveTab(next)
                 if (next !== 'preview') setViewMode('default')
+                playClick()
               }}
               options={tabOptions}
             />
@@ -1189,6 +1199,7 @@ function ImageAssetView({
 
   async function copySvg() {
     if (doc.assetFormat !== 'svg') return
+    unlockAudioEngine()
     try {
       const response = await fetch(src, { credentials: 'same-origin' })
       if (!response.ok) throw new Error('Unable to fetch SVG')
@@ -1229,7 +1240,11 @@ function ImageAssetView({
           <SegmentedControl
             ariaLabel="Checkerboard background"
             value={checkerTone}
-            onChange={setCheckerTone}
+            onChange={(next) => {
+              if (next === checkerTone) return
+              setCheckerTone(next)
+              playClick()
+            }}
             options={[
               { value: 'light', label: 'Light' },
               { value: 'dark', label: 'Dark' },

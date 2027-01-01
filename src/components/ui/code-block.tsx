@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { PixelCheckIcon, PixelCopyIcon } from '~/components/ui/pixel-icons'
 import { TextMorph } from '~/components/ui/text-morph'
+import { unlockAudioEngine } from '~/lib/sound-engine'
 import { cn } from '~/lib/utils'
 
 interface CodeBlockContextValue {
@@ -134,6 +135,7 @@ export function CodeBlockCopyButton({
   }, [])
 
   async function handleCopy() {
+    unlockAudioEngine()
     try {
       await navigator.clipboard.writeText(value)
     } catch {
