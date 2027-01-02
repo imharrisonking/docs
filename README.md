@@ -255,7 +255,7 @@ npx wrangler preview base-config secret put STUDIO_ALLOWED_EMAILS
 │   │   ├── StudioCommandBar.tsx    # Top-expanding 0px Command (cmdk) ⌘K dock & workspace actions
 │   │   ├── StudioCoverPreview.tsx  # Type-aware live miniature inspector covers (Doc/Deck/Canvas/Asset)
 │   │   ├── StudioTree.tsx          # Collapsible 0px folder tree rail (Sheet on mobile)
-│   │   ├── VernierScrollbar.tsx    # Desktop vernier ruler (>= 1024px) & mobile 2px bar + 44×44px outline button
+│   │   ├── VernierScrollbar.tsx    # Desktop vernier ruler (>= 1024px) & mobile/tablet 2px top progress bar
 │   │   ├── ViewTracker.tsx         # Hide/unload-only active reading time beacon
 │   │   ├── NotFound.tsx
 │   │   ├── DefaultCatchBoundary.tsx
