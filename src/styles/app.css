@@ -37,12 +37,12 @@
   /* Docs App v44 — Portfolio Swiss × Reading Studio (Light) */
   --background: #fafafa;
   --portal-bg: #ffffff;
-  --foreground: #292524;
+  --foreground: #0c0a09;
   --heading: #000000;
   --card: #ffffff;
-  --card-foreground: #292524;
+  --card-foreground: #0c0a09;
   --popover: #ffffff;
-  --popover-foreground: #292524;
+  --popover-foreground: #0c0a09;
   --surface: #f6f6f8;
   --surface-hover: #ebebef;
   --muted: #f6f6f8;
@@ -332,9 +332,10 @@ html.dark .docs-block-cursor[data-state='danger'] {
   }
 }
 
-/* CodeCard (strict 0px, Iosevka 13px, tabular line numbers, grayscale-at-rest -> 2.2s bloom on hover/copy) */
+/* CodeCard (strict 0px, Iosevka 12.5px scaled by --doc-scale, tabular line numbers, grayscale-at-rest -> 2.2s bloom on hover/copy) */
 .code-card {
-  margin: 1.5rem 0;
+  margin-top: 1.75rem;
+  margin-bottom: 1.75rem;
   border: 1px solid var(--border);
   border-radius: 0;
   overflow: hidden;
@@ -346,15 +347,28 @@ html.dark .docs-block-cursor[data-state='danger'] {
   padding: 14px 0;
   overflow-x: auto;
   font-family: var(--font-code);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--doc-scale, 1));
   line-height: 1.6;
   color: var(--foreground);
 }
 
 .code-card .code-line {
   display: grid;
-  grid-template-columns: 42px 1fr;
+  grid-template-columns: calc(42px * var(--doc-scale, 1)) 1fr;
   padding: 0 16px 0 0;
+}
+
+.doc-prose .code-card [data-slot='code-block-meta'] {
+  font-size: calc(10.5px * var(--doc-scale, 1));
+}
+
+.doc-prose .code-card [data-slot='code-block-language'],
+.doc-prose .code-card [data-slot='code-block-footer'] {
+  font-size: calc(9.5px * var(--doc-scale, 1));
+}
+
+.doc-prose .code-card [data-slot='code-block-copy'] {
+  font-size: calc(10px * var(--doc-scale, 1));
 }
 
 .code-card .code-ln {
@@ -465,7 +479,8 @@ html.dark .docs-block-cursor[data-state='danger'] {
 /* Technical figure frame + Making Software-style centered #fef9c3 hover popover (one of 2 allowed radii: 6px) */
 .doc-figure {
   position: relative;
-  margin: 2rem 0;
+  margin-top: 2rem;
+  margin-bottom: 2rem;
   padding: 12px 0;
   border-radius: 0;
   background: transparent;
@@ -509,7 +524,7 @@ html.dark .docs-block-cursor[data-state='danger'] {
   color: var(--popover-yellow-ink);
   padding: 2px 8px;
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: calc(11px * var(--doc-scale, 1));
   line-height: 1.45;
   box-shadow: 0 2px 8px rgba(10, 10, 10, 0.08);
   transition:
@@ -617,9 +632,11 @@ html.dark .docs-block-cursor[data-state='danger'] {
   }
 }
 
-/* Editorial Markdown prose (v44: Commissioner FLAR 80 14px/1.95 body + EB Garamond headings only) */
+/* Editorial Markdown prose (Commissioner FLAR 80 14px/1.95 body + EB Garamond H1 only) */
 .doc-prose {
   @apply text-sm leading-[1.95];
+  --prose-measure: 520px;
+  --media-measure: 100%;
   color: var(--foreground);
   font-family: var(--font-prose);
   font-variation-settings:
@@ -629,15 +646,32 @@ html.dark .docs-block-cursor[data-state='danger'] {
   line-height: 1.95;
 }
 
+[data-width='wide'] .doc-prose {
+  --prose-measure: 720px;
+  --media-measure: 960px;
+}
+
+/* Narrow centered prose column inside the paper sheet; code, figures & tables break wider */
+.doc-prose > :not(.code-card):not(pre):not(.doc-figure):not(.table-wrap) {
+  max-width: var(--prose-measure, 520px);
+  margin-inline: auto;
+}
+
+.doc-prose > .code-card,
+.doc-prose > pre,
+.doc-prose > .doc-figure,
+.doc-prose > .table-wrap {
+  max-width: var(--media-measure, 100%);
+  margin-inline: auto;
+}
+
 .doc-prose ::selection {
   background: var(--highlight);
   color: var(--highlight-ink);
 }
 
-.doc-prose h1,
-.doc-prose h2,
-.doc-prose h3,
-.doc-prose h4 {
+.doc-prose h1 {
+  @apply text-4xl leading-tight;
   color: var(--heading);
   font-family: var(--font-display);
   font-weight: 400;
@@ -645,42 +679,50 @@ html.dark .docs-block-cursor[data-state='danger'] {
   font-variation-settings: normal;
   letter-spacing: -0.02em;
   scroll-margin-top: 76px;
-}
-
-.doc-prose h1 {
-  @apply text-4xl leading-tight;
   font-size: calc(var(--text-4xl, 2.25rem) * var(--doc-scale, 1));
   margin-top: 0;
   margin-bottom: 0.9rem;
 }
 
+.doc-prose h2,
+.doc-prose h3,
+.doc-prose h4 {
+  color: var(--heading);
+  font-family: var(--font-prose);
+  font-variation-settings:
+    'FLAR' var(--commissioner-flar),
+    'VOLM' var(--commissioner-volm);
+  font-weight: 600;
+  font-size: calc(var(--text-sm, 0.875rem) * var(--doc-scale, 1));
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  scroll-margin-top: 76px;
+}
+
 .doc-prose h2 {
-  @apply text-2xl leading-snug;
-  font-size: calc(var(--text-2xl, 1.5rem) * var(--doc-scale, 1));
-  margin-top: 2rem;
-  margin-bottom: 0.65rem;
-  padding-bottom: 0.4rem;
-  border-bottom: 1px solid var(--border);
+  margin-top: 3rem;
+  margin-bottom: 0.9rem;
 }
 
 .doc-prose h3 {
-  @apply text-lg leading-snug;
-  font-size: calc(var(--text-lg, 1.125rem) * var(--doc-scale, 1));
-  margin-top: 1.5rem;
-  margin-bottom: 0.45rem;
+  margin-top: 2rem;
+  margin-bottom: 0.65rem;
 }
 
 .doc-prose h4 {
-  @apply text-base leading-normal;
-  font-size: calc(var(--text-base, 1rem) * var(--doc-scale, 1));
-  font-weight: 600;
-  margin-top: 1.25rem;
-  margin-bottom: 0.4rem;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.doc-prose > h2:first-child,
+.doc-prose > h3:first-child,
+.doc-prose > h4:first-child {
+  margin-top: 0;
 }
 
 .doc-prose p {
   margin-top: 0;
-  margin-bottom: 1.3em;
+  margin-bottom: 1.55em;
 }
 
 /* Portfolio-style neutral-to-accent prose links */
@@ -702,7 +744,7 @@ html.dark .docs-block-cursor[data-state='danger'] {
 
 .doc-prose strong {
   color: var(--heading);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .doc-prose mark {
@@ -724,7 +766,8 @@ html.dark .docs-block-cursor[data-state='danger'] {
 }
 
 .doc-prose blockquote {
-  margin: 1.5rem 0;
+  margin-top: 1.75rem;
+  margin-bottom: 1.75rem;
   padding: 0.25rem 0 0.25rem 1.15rem;
   border-left: 2px solid var(--primary);
   color: var(--muted-foreground);
@@ -733,7 +776,8 @@ html.dark .docs-block-cursor[data-state='danger'] {
 
 .doc-prose ul,
 .doc-prose ol {
-  margin: 0.75rem 0 1.25rem;
+  margin-top: 0.75rem;
+  margin-bottom: 1.5rem;
   padding-left: 1.45rem;
 }
 
@@ -746,18 +790,20 @@ html.dark .docs-block-cursor[data-state='danger'] {
 }
 
 .doc-prose li {
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.5rem;
 }
 
 .doc-prose hr {
-  margin: 2rem 0;
+  margin-top: 2.25rem;
+  margin-bottom: 2.25rem;
   border: 0;
-  border-top: 1px solid var(--border);
+  height: 0;
 }
 
 /* Sharp 0px hairline tables */
 .doc-prose .table-wrap {
-  margin: 1.5rem 0;
+  margin-top: 1.75rem;
+  margin-bottom: 1.75rem;
   border: 1px solid var(--border);
   border-radius: 0;
   overflow-x: auto;
@@ -768,7 +814,7 @@ html.dark .docs-block-cursor[data-state='danger'] {
   width: 100%;
   border-collapse: collapse;
   font-family: var(--font-ui-sans);
-  font-size: 13px;
+  font-size: calc(13px * var(--doc-scale, 1));
   line-height: 1.6;
   margin: 0;
 }
@@ -778,7 +824,7 @@ html.dark .docs-block-cursor[data-state='danger'] {
   padding: 10px 12px;
   background: var(--surface);
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: calc(10px * var(--doc-scale, 1));
   font-weight: 400;
   letter-spacing: 0.05em;
   text-transform: uppercase;

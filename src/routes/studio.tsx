@@ -593,9 +593,9 @@ function StudioPage() {
 
   async function handleCopyValue(field: string, value: string) {
     unlockAudioEngine()
+    playClick()
     try {
       await navigator.clipboard.writeText(value)
-      playClick()
       setCopiedField(field)
       window.setTimeout(() => {
         setCopiedField((cur) => (cur === field ? null : cur))
@@ -795,7 +795,11 @@ function StudioPage() {
                 </Button>
               }
             />
-            <PopoverContent align="end" className="w-[280px] space-y-2.5 p-2.5">
+            <PopoverContent
+              align="end"
+              positionMethod="fixed"
+              className="w-[280px] space-y-2.5 p-2.5"
+            >
               <div className="flex items-center justify-between gap-2 px-1.5 py-1">
                 <span className="font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.05em] text-[var(--muted-foreground)]">
                   Theme

@@ -1,13 +1,24 @@
 type AudioContextCtor = typeof AudioContext
+type OfflineAudioContextCtor = typeof OfflineAudioContext
 
 let audioContext: AudioContext | null = null
+let decodeContext: BaseAudioContext | null = null
+let contextRunningSinceMs = 0
 const bufferCache = new Map<string, AudioBuffer>()
 const pendingDecodes = new Map<string, Promise<AudioBuffer>>()
 const registeredPreloadUris = new Set<string>()
 const reusableAudioCache = new Map<string, HTMLAudioElement>()
-const primedAudioUris = new Set<string>()
+const activeAudioToken = new WeakMap<HTMLAudioElement, symbol>()
 let unlockListenersInstalled = false
 let hasPlayedSilentUnlock = false
+
+/**
+ * Delay (seconds) applied when starting a buffer right as a suspended/interrupted
+ * AudioContext wakes up so Safari/CoreAudio hardware fade-in never swallows
+ * ultra-short transients like `click-soft` (6.5 ms).
+ */
+const COLD_WAKEUP_LEAD_IN_S = 0.025
+const WARM_CONTEXT_WINDOW_MS = 120
 
 function getAudioContextCtor(): AudioContextCtor | null {
   if (typeof window === 'undefined') return null
@@ -20,8 +31,31 @@ function getAudioContextCtor(): AudioContextCtor | null {
   )
 }
 
+function getOfflineAudioContextCtor(): OfflineAudioContextCtor | null {
+  if (typeof window === 'undefined') return null
+  return (
+    (typeof OfflineAudioContext !== 'undefined'
+      ? OfflineAudioContext
+      : undefined) ??
+    window.OfflineAudioContext ??
+    (window as unknown as {
+      webkitOfflineAudioContext?: OfflineAudioContextCtor
+    }).webkitOfflineAudioContext ??
+    null
+  )
+}
+
 export function hasWebAudioSupport(): boolean {
   return getAudioContextCtor() !== null
+}
+
+function markContextRunning(ctx: AudioContext): void {
+  if (ctx.state === 'running' && contextRunningSinceMs === 0) {
+    contextRunningSinceMs =
+      typeof performance !== 'undefined' ? performance.now() : Date.now()
+  } else if (ctx.state !== 'running') {
+    contextRunningSinceMs = 0
+  }
 }
 
 export function getAudioContext(): AudioContext {
@@ -32,8 +66,36 @@ export function getAudioContext(): AudioContext {
     }
     audioContext = new Ctor()
     hasPlayedSilentUnlock = false
+    contextRunningSinceMs = 0
+    markContextRunning(audioContext)
   }
   return audioContext
+}
+
+/**
+ * Returns an AudioContext suitable for `decodeAudioData()`.
+ * Prefers a lightweight `OfflineAudioContext` when the live `AudioContext` has
+ * not been created yet so eager pre-decoding on page load triggers zero
+ * browser autoplay console warnings while still producing AudioBuffers playable
+ * on the live context with 0 ms decode latency on the very first click.
+ */
+function getDecodeContext(): BaseAudioContext {
+  if (audioContext && audioContext.state !== 'closed') {
+    return audioContext
+  }
+  if (!decodeContext) {
+    const OfflineCtor = getOfflineAudioContextCtor()
+    if (OfflineCtor) {
+      try {
+        decodeContext = new OfflineCtor(1, 1, 44100)
+        return decodeContext
+      } catch {
+        // Fall back to live AudioContext below.
+      }
+    }
+    return getAudioContext()
+  }
+  return decodeContext
 }
 
 export async function decodeAudioData(dataUri: string): Promise<AudioBuffer> {
@@ -44,7 +106,7 @@ export async function decodeAudioData(dataUri: string): Promise<AudioBuffer> {
   if (pending) return pending
 
   const promise = (async () => {
-    const ctx = getAudioContext()
+    const ctx = getDecodeContext()
     const base64 = dataUri.split(',')[1]
     if (!base64) {
       throw new Error('Invalid audio data URI')
@@ -90,78 +152,30 @@ function playSilentUnlockBuffer(ctx: AudioContext): void {
     source.start(0)
     if (ctx.state === 'running') {
       hasPlayedSilentUnlock = true
+      markContextRunning(ctx)
     }
   } catch {
     // Ignore restricted environments.
   }
 }
 
-function getReusableAudioElement(dataUri: string): HTMLAudioElement | null {
-  if (typeof Audio === 'undefined') return null
-  let audio = reusableAudioCache.get(dataUri)
-  if (!audio) {
-    audio = new Audio(dataUri)
-    audio.preload = 'auto'
-    reusableAudioCache.set(dataUri, audio)
-  }
-  return audio
-}
-
-function primeReusableAudioElements(dataUris: Iterable<string>): void {
-  if (typeof Audio === 'undefined') return
-  for (const uri of dataUris) {
-    if (primedAudioUris.has(uri)) continue
-    const audio = getReusableAudioElement(uri)
-    if (!audio) continue
-    try {
-      audio.muted = true
-      const playPromise = audio.play()
-      if (playPromise && typeof playPromise.then === 'function') {
-        void playPromise
-          .then(() => {
-            primedAudioUris.add(uri)
-            try {
-              audio.pause()
-              audio.currentTime = 0
-            } catch {
-              // Ignore pause errors.
-            }
-            audio.muted = false
-          })
-          .catch(() => {
-            audio.muted = false
-          })
-      } else {
-        primedAudioUris.add(uri)
-        audio.pause()
-        audio.currentTime = 0
-        audio.muted = false
-      }
-    } catch {
-      audio.muted = false
-    }
-  }
-}
-
 /**
  * Synchronously unlocks Web Audio inside a real user gesture (`pointerdown`,
- * `mousedown`, `mouseup`, `touchstart`, `touchend`, `keydown`, `click`),
- * primes reusable HTMLAudioElements for Safari fallback, and pre-decodes all
- * registered UI sounds so subsequent clicks (and async clipboard handlers) play
- * with 0ms latency across Chrome, Safari, and Firefox.
+ * `mousedown`, `mouseup`, `touchstart`, `touchend`, `keydown`, `click`) and
+ * pre-decodes all registered UI sounds so subsequent clicks play reliably
+ * across Safari, Chrome, and Firefox.
  */
 export function unlockAudioEngine(): void {
-  if (registeredPreloadUris.size > 0) {
-    primeReusableAudioElements(registeredPreloadUris)
-  }
   if (!hasWebAudioSupport()) return
   try {
     const ctx = getAudioContext()
     if (ctx.state !== 'running') {
+      contextRunningSinceMs = 0
       void ctx
         .resume()
         .then(() => {
           if (ctx.state === 'running') {
+            markContextRunning(ctx)
             playSilentUnlockBuffer(ctx)
           }
         })
@@ -183,8 +197,12 @@ export function installAudioUnlock(preloadUris: ReadonlyArray<string>): void {
 
   if (typeof window === 'undefined' || !hasWebAudioSupport()) return
 
-  // If the context is already running from an earlier navigation, pre-decode right away.
-  if (audioContext && audioContext.state === 'running') {
+  // Eagerly pre-decode via OfflineAudioContext when available (or if live context
+  // is already running) so the very first click never waits on decodeAudioData.
+  if (
+    getOfflineAudioContextCtor() !== null ||
+    (audioContext && audioContext.state === 'running')
+  ) {
     preloadSounds(registeredPreloadUris)
   }
 
@@ -229,6 +247,17 @@ export interface SoundPlayback {
   stop: () => void
 }
 
+function getReusableAudioElement(dataUri: string): HTMLAudioElement | null {
+  if (typeof Audio === 'undefined') return null
+  let audio = reusableAudioCache.get(dataUri)
+  if (!audio) {
+    audio = new Audio(dataUri)
+    audio.preload = 'auto'
+    reusableAudioCache.set(dataUri, audio)
+  }
+  return audio
+}
+
 function playHtmlAudioFallback(
   dataUri: string,
   options: PlaySoundOptions,
@@ -237,6 +266,8 @@ function playHtmlAudioFallback(
   if (!audio) {
     return { stop: () => {} }
   }
+  const token = Symbol('audio-play')
+  activeAudioToken.set(audio, token)
   try {
     audio.pause()
     audio.currentTime = 0
@@ -246,11 +277,14 @@ function playHtmlAudioFallback(
       false
     audio.playbackRate = options.playbackRate ?? 1
     audio.onended = () => {
-      options.onEnd?.()
+      if (activeAudioToken.get(audio) === token) {
+        options.onEnd?.()
+      }
     }
     void audio.play()?.catch(() => {})
     return {
       stop: () => {
+        if (activeAudioToken.get(audio) !== token) return
         try {
           audio.pause()
           audio.currentTime = 0
@@ -268,6 +302,7 @@ function startBufferNode(
   ctx: AudioContext,
   buffer: AudioBuffer,
   options: PlaySoundOptions,
+  justWoke = false,
 ): SoundPlayback {
   const { volume = 1, playbackRate = 1, onEnd } = options
   const source = ctx.createBufferSource()
@@ -284,7 +319,17 @@ function startBufferNode(
     onEnd?.()
   }
 
-  source.start(0)
+  const nowMs =
+    typeof performance !== 'undefined' ? performance.now() : Date.now()
+  const isCold =
+    justWoke ||
+    (contextRunningSinceMs > 0 &&
+      nowMs - contextRunningSinceMs < WARM_CONTEXT_WINDOW_MS)
+  const startAt =
+    isCold && typeof ctx.currentTime === 'number'
+      ? ctx.currentTime + COLD_WAKEUP_LEAD_IN_S
+      : 0
+  source.start(startAt)
 
   return {
     stop: () => {
@@ -312,10 +357,11 @@ export function playSound(
 
     // Fast synchronous path: zero awaits or microtasks once unlocked and cached.
     if (ctx.state === 'running' && cached) {
-      return Promise.resolve(startBufferNode(ctx, cached, options))
+      return Promise.resolve(startBufferNode(ctx, cached, options, false))
     }
 
     if (ctx.state !== 'running') {
+      contextRunningSinceMs = 0
       const resumePromise = ctx.resume().catch(() => {})
       if (options.requireRunning) {
         return Promise.resolve({ stop: () => {} })
@@ -333,9 +379,10 @@ export function playSound(
           void decodePromise.catch(() => {})
           return playHtmlAudioFallback(dataUri, options)
         }
+        markContextRunning(ctx)
         try {
           const buffer = await decodePromise
-          return startBufferNode(ctx, buffer, options)
+          return startBufferNode(ctx, buffer, options, true)
         } catch {
           return playHtmlAudioFallback(dataUri, options)
         }
@@ -343,7 +390,7 @@ export function playSound(
     }
 
     return decodeAudioData(dataUri)
-      .then((buffer) => startBufferNode(ctx, buffer, options))
+      .then((buffer) => startBufferNode(ctx, buffer, options, false))
       .catch(() => playHtmlAudioFallback(dataUri, options))
   } catch (error) {
     return Promise.reject(error)
@@ -353,11 +400,12 @@ export function playSound(
 /** Test-only helper to reset singleton Web Audio state between unit tests. */
 export function __resetSoundEngineForTests(): void {
   audioContext = null
+  decodeContext = null
+  contextRunningSinceMs = 0
   bufferCache.clear()
   pendingDecodes.clear()
   registeredPreloadUris.clear()
   reusableAudioCache.clear()
-  primedAudioUris.clear()
   unlockListenersInstalled = false
   hasPlayedSilentUnlock = false
 }

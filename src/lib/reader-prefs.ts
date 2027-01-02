@@ -64,7 +64,7 @@ export function writeReaderSizeDeltaPref(next: number): void {
 }
 
 /**
- * SSR-safe synced hook for reader sheet width (`normal` 794px vs `wide` 900px).
+ * SSR-safe synced hook for reader sheet width (`normal` 794px sheet vs `wide` full-width sheet up to 1600px).
  */
 export function useReaderWidthPref(): [
   ReaderWidth,

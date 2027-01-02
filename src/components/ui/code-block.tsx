@@ -136,13 +136,13 @@ export function CodeBlockCopyButton({
 
   async function handleCopy() {
     unlockAudioEngine()
+    onCopy?.()
     try {
       await navigator.clipboard.writeText(value)
     } catch {
       return
     }
 
-    onCopy?.()
     triggerBloom()
     if (timerRef.current !== null) window.clearTimeout(timerRef.current)
     setCopied(true)
