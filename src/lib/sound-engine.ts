@@ -58,16 +58,43 @@ function markContextRunning(ctx: AudioContext): void {
   }
 }
 
+export function getExistingAudioContext(): AudioContext | null {
+  if (!audioContext || audioContext.state === 'closed') return null
+  return audioContext
+}
+
+function discardStalledAudioContext(stalled: AudioContext): void {
+  if (audioContext !== stalled) return
+  audioContext = null
+  hasPlayedSilentUnlock = false
+  contextRunningSinceMs = 0
+  try {
+    void stalled.close?.().catch(() => {})
+  } catch {
+    // Ignore close errors.
+  }
+}
+
 export function getAudioContext(): AudioContext {
   if (!audioContext || audioContext.state === 'closed') {
     const Ctor = getAudioContextCtor()
     if (!Ctor) {
       throw new Error('Web Audio API is not available in this environment.')
     }
-    audioContext = new Ctor()
+    const created = new Ctor()
+    audioContext = created
     hasPlayedSilentUnlock = false
     contextRunningSinceMs = 0
-    markContextRunning(audioContext)
+    markContextRunning(created)
+    if (typeof created.addEventListener === 'function') {
+      created.addEventListener('statechange', () => {
+        if (audioContext !== created) return
+        markContextRunning(created)
+        if (created.state !== 'running') {
+          hasPlayedSilentUnlock = false
+        }
+      })
+    }
   }
   return audioContext
 }
@@ -87,7 +114,7 @@ function getDecodeContext(): BaseAudioContext {
     const OfflineCtor = getOfflineAudioContextCtor()
     if (OfflineCtor) {
       try {
-        decodeContext = new OfflineCtor(1, 1, 44100)
+        decodeContext = new OfflineCtor(1, 1, 48000)
         return decodeContext
       } catch {
         // Fall back to live AudioContext below.
@@ -222,14 +249,25 @@ export function installAudioUnlock(preloadUris: ReadonlyArray<string>): void {
     }
   }
 
+  // Listen only to WebKit-blessed user-activation events (`click`, `mouseup`,
+  // `touchend`, `keydown`) so Safari never instantiates a locked `AudioContext`
+  // prematurely on `pointerdown`/`mousedown` before the click completes.
   const options: AddEventListenerOptions = { capture: true, passive: true }
-  window.addEventListener('pointerdown', onUserGesture, options)
-  window.addEventListener('mousedown', onUserGesture, options)
   window.addEventListener('mouseup', onUserGesture, options)
-  window.addEventListener('touchstart', onUserGesture, options)
   window.addEventListener('touchend', onUserGesture, options)
   window.addEventListener('keydown', onUserGesture, options)
   window.addEventListener('click', onUserGesture, options)
+
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && audioContext) {
+        markContextRunning(audioContext)
+        if (audioContext.state !== 'running') {
+          hasPlayedSilentUnlock = false
+        }
+      }
+    })
+  }
 }
 
 export interface PlaySoundOptions {
@@ -377,6 +415,9 @@ export function playSound(
         ])
         if (ctx.state !== 'running') {
           void decodePromise.catch(() => {})
+          // Discard stalled/zombie Safari AudioContext so the next user gesture
+          // creates a fresh running context instead of staying permanently silent.
+          discardStalledAudioContext(ctx)
           return playHtmlAudioFallback(dataUri, options)
         }
         markContextRunning(ctx)

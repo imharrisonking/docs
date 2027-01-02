@@ -448,7 +448,7 @@ function MarkdownDocView({
               variant="ghost"
               onClick={() => void handleCopyMarkdown()}
               aria-label={copiedMd ? 'Copied markdown' : 'Copy markdown source'}
-              title={copiedMd ? 'Copied' : 'Copy .md (C)'}
+              title={copiedMd ? 'Copied' : 'Copy (C)'}
               className={cn(
                 'h-8 w-8 px-0 lg:h-[30px] lg:w-auto',
                 embedded ? 'lg:px-2' : 'lg:pr-1.5 lg:pl-2.5',
@@ -460,7 +460,7 @@ function MarkdownDocView({
                 <PixelCopyIcon size={14} />
               )}
               <TextMorph className="hidden lg:inline-flex">
-                {copiedMd ? 'COPIED' : 'Copy .md'}
+                {copiedMd ? 'COPIED' : 'Copy'}
               </TextMorph>
               {!embedded ? <Kbd className="hidden lg:inline-flex">C</Kbd> : null}
             </Button>
@@ -470,7 +470,7 @@ function MarkdownDocView({
               variant="ghost"
               onClick={handleDownloadMarkdown}
               aria-label="Download markdown file"
-              title="Download .md (D)"
+              title="Download (D)"
               className={cn(
                 'hidden h-8 w-8 px-0 lg:inline-flex lg:h-[30px] lg:w-auto',
                 embedded ? 'lg:px-2' : 'lg:pr-1.5 lg:pl-2.5',
@@ -482,7 +482,7 @@ function MarkdownDocView({
                 <PixelDownloadIcon size={14} />
               )}
               <TextMorph className="hidden lg:inline-flex">
-                {savedMd ? 'SAVED' : 'Download .md'}
+                {savedMd ? 'SAVED' : 'Download'}
               </TextMorph>
               {!embedded ? <Kbd className="hidden lg:inline-flex">D</Kbd> : null}
             </Button>

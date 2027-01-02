@@ -19,14 +19,15 @@ export interface FigureLightboxProps {
 /**
  * Docs App v44 Markdown Figure Lightbox:
  * - `10px` backdrop blur overlay
- * - `280ms` zoom-in frame (`0px` hairline border, `max-w-[780px]`)
- * - `300ms`-delayed blur-in + `TextScramble` EB Garamond `fig x.` caption
+ * - `280ms` zoom-in frame (`0px` hairline border, viewport-wide up to `1280px`)
+ * - Delayed blur-in + `TextScramble` EB Garamond `fig x.` caption
  * - Moves focus to Close on open, traps Tab inside modal, and restores focus on close
  */
 export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
   const [renderedFigure, setRenderedFigure] = useState<LightboxFigure | null>(
     figure,
   )
+  const [visible, setVisible] = useState(false)
   const closeBtnRef = useRef<HTMLButtonElement | null>(null)
   const previouslyFocusedRef = useRef<HTMLElement | null>(null)
   const isOpen = figure !== null
@@ -34,8 +35,12 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
   useEffect(() => {
     if (figure) {
       setRenderedFigure(figure)
-      return
+      const frame = window.requestAnimationFrame(() => {
+        setVisible(true)
+      })
+      return () => window.cancelAnimationFrame(frame)
     }
+    setVisible(false)
     const timer = window.setTimeout(() => {
       setRenderedFigure(null)
     }, 240)
@@ -44,13 +49,20 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
 
   useEffect(() => {
     if (!isOpen) return
-    previouslyFocusedRef.current =
+    const active =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null
+    let openedViaKeyboard = false
+    try {
+      openedViaKeyboard = Boolean(active?.matches(':focus-visible'))
+    } catch {
+      openedViaKeyboard = false
+    }
+    previouslyFocusedRef.current = openedViaKeyboard ? active : null
 
     const frame = window.requestAnimationFrame(() => {
-      closeBtnRef.current?.focus()
+      closeBtnRef.current?.focus({ preventScroll: true })
     })
 
     function onKeyDown(event: KeyboardEvent) {
@@ -60,7 +72,7 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
       } else if (event.key === 'Tab') {
         // Keep keyboard focus trapped inside the lightbox modal.
         event.preventDefault()
-        closeBtnRef.current?.focus()
+        closeBtnRef.current?.focus({ preventScroll: true })
       }
     }
 
@@ -71,7 +83,9 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
       const prev = previouslyFocusedRef.current
       previouslyFocusedRef.current = null
       if (prev && prev.isConnected) {
-        prev.focus()
+        prev.focus({ preventScroll: true })
+      } else if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur()
       }
     }
   }, [isOpen, onClose])
@@ -93,7 +107,7 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
-      className={cn('lb-overlay', isOpen && 'is-open')}
+      className={cn('lb-overlay', visible && isOpen && 'is-open')}
     >
       <button
         ref={closeBtnRef}
@@ -111,7 +125,7 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
         <img
           src={renderedFigure.src}
           alt={renderedFigure.alt}
-          className="max-h-[calc(100vh-220px)] max-w-full object-contain"
+          className="block h-auto max-h-[calc(100vh-208px)] w-full object-contain"
         />
       </div>
 
@@ -119,10 +133,11 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
         <p className="lb-cap m-0">
           <em className="mr-1.5 italic">fig {renderedFigure.index}.</em>
           <TextScramble
+            key={`${renderedFigure.index}-${renderedFigure.src}`}
             text={captionText}
-            trigger={isOpen}
-            delayMs={300}
-            durationSec={0.56}
+            trigger={visible && isOpen}
+            delayMs={260}
+            durationSec={0.52}
             speedSec={0.032}
           />
         </p>

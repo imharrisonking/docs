@@ -118,13 +118,16 @@ describe('click-wheel sound synthesizer', () => {
     expect(() => playClickWheelTick()).not.toThrow()
   })
 
-  it('synthesizes knock body, casing overtone, and filtered noise snap across all presets', async () => {
+  it('synthesizes knock body, casing overtone, and filtered noise snap across all presets once AudioContext is running', async () => {
     const mock = createMockAudioContext('running')
     const AudioContextCtor = vi.fn(function () {
       return mock.ctx
     })
     vi.stubGlobal('window', {})
     vi.stubGlobal('AudioContext', AudioContextCtor)
+
+    const { getAudioContext } = await import('~/lib/sound-engine')
+    getAudioContext()
 
     const { playClickWheelTick: play } = await import('~/sounds/click-wheel')
 
@@ -156,6 +159,9 @@ describe('click-wheel sound synthesizer', () => {
       }),
     )
 
+    const { getAudioContext } = await import('~/lib/sound-engine')
+    getAudioContext()
+
     const { playClickWheelTick: play } = await import('~/sounds/click-wheel')
     play({ volume: 0 })
 
@@ -163,24 +169,20 @@ describe('click-wheel sound synthesizer', () => {
     expect(mock.bufferSources).toHaveLength(0)
   })
 
-  it('resumes a suspended AudioContext and plays if resumed promptly', async () => {
+  it('does not instantiate or resume a pre-gesture AudioContext on passive hover', async () => {
     const mock = createMockAudioContext('suspended')
+    const AudioContextCtor = vi.fn(function () {
+      return mock.ctx
+    })
     vi.stubGlobal('window', {})
-    vi.stubGlobal(
-      'AudioContext',
-      vi.fn(function () {
-        return mock.ctx
-      }),
-    )
+    vi.stubGlobal('AudioContext', AudioContextCtor)
 
     const { playClickWheelTick: play } = await import('~/sounds/click-wheel')
     play({ volume: 0.25 })
 
-    expect(mock.ctx.resume).toHaveBeenCalledTimes(1)
-    await Promise.resolve()
-    await Promise.resolve()
-
-    expect(mock.oscillators.length).toBeGreaterThan(0)
-    expect(mock.bufferSources).toHaveLength(1)
+    expect(AudioContextCtor).not.toHaveBeenCalled()
+    expect(mock.ctx.resume).not.toHaveBeenCalled()
+    expect(mock.oscillators).toHaveLength(0)
+    expect(mock.bufferSources).toHaveLength(0)
   })
 })
