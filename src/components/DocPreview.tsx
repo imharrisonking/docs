@@ -513,7 +513,10 @@ function MarkdownDocView({
                 }
               />
 
-              <PopoverContent align="end" className="w-[288px] space-y-2.5 p-3">
+              <PopoverContent
+                align="end"
+                className="flex w-[288px] flex-col gap-2.5 p-3"
+              >
                 <ReaderSettingsRows
                   sheetWidth={sheetWidth}
                   onChangeWidth={handleChangeWidth}

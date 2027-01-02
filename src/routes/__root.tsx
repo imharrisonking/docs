@@ -14,6 +14,16 @@ export const Route = createRootRoute({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      {
+        name: 'theme-color',
+        media: '(prefers-color-scheme: light)',
+        content: '#ffffff',
+      },
+      {
+        name: 'theme-color',
+        media: '(prefers-color-scheme: dark)',
+        content: '#161618',
+      },
       { title: 'Harrison King | Docs' },
       { name: 'robots', content: 'noindex, nofollow' },
     ],
@@ -37,25 +47,6 @@ export const Route = createRootRoute({
         type: 'image/ico',
         media: '(prefers-color-scheme: dark)',
         href: '/icon-dark.ico',
-      },
-      {
-        rel: 'icon',
-        type: 'image/png',
-        sizes: '150x150',
-        media: '(prefers-color-scheme: light)',
-        href: '/logo-light.png',
-      },
-      {
-        rel: 'icon',
-        type: 'image/png',
-        sizes: '150x150',
-        media: '(prefers-color-scheme: dark)',
-        href: '/logo-dark.png',
-      },
-      {
-        rel: 'apple-touch-icon',
-        sizes: '150x150',
-        href: '/logo-light.png',
       },
     ],
   }),
