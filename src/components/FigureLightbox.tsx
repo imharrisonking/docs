@@ -19,8 +19,8 @@ export interface FigureLightboxProps {
 /**
  * Docs App v44 Markdown Figure Lightbox:
  * - `10px` backdrop blur overlay
- * - `280ms` zoom-in frame (`0px` hairline border, `max-w-[780px]`)
- * - `300ms`-delayed blur-in + `TextScramble` EB Garamond `fig x.` caption
+ * - `280ms` zoom-in frame (`0px` hairline border, viewport-wide up to `1280px`)
+ * - Delayed blur-in + `TextScramble` EB Garamond `fig x.` caption
  * - Moves focus to Close on open, traps Tab inside modal, and restores focus on close
  */
 export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
@@ -116,7 +116,7 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
         <img
           src={renderedFigure.src}
           alt={renderedFigure.alt}
-          className="max-h-[calc(100vh-220px)] max-w-full object-contain"
+          className="block h-auto max-h-[calc(100vh-208px)] w-full object-contain"
         />
       </div>
 
