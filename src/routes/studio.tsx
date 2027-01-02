@@ -795,7 +795,11 @@ function StudioPage() {
                 </Button>
               }
             />
-            <PopoverContent align="end" className="w-[280px] space-y-2.5 p-2.5">
+            <PopoverContent
+              align="end"
+              positionMethod="fixed"
+              className="w-[280px] space-y-2.5 p-2.5"
+            >
               <div className="flex items-center justify-between gap-2 px-1.5 py-1">
                 <span className="font-[family-name:var(--font-ui)] text-[9.5px] uppercase tracking-[0.05em] text-[var(--muted-foreground)]">
                   Theme

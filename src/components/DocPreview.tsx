@@ -418,7 +418,10 @@ function MarkdownDocView({
       {/* Sticky/fixed Document Toolbar with glass blur and scroll-triggered hairline border */}
       <header
         className={cn(
-          'top-0 z-30 h-[54px] border-b bg-[color-mix(in_srgb,var(--background)_74%,transparent)] backdrop-blur-md backdrop-saturate-150 transition-colors duration-200',
+          'top-0 z-30 h-[54px] border-b backdrop-blur-md backdrop-saturate-150 transition-colors duration-200',
+          sheetWidth === 'wide'
+            ? 'bg-[color-mix(in_srgb,var(--card)_84%,transparent)]'
+            : 'bg-[color-mix(in_srgb,var(--background)_74%,transparent)]',
           embedded ? 'sticky' : 'fixed inset-x-0',
           isScrolled ? 'border-[var(--border)]' : 'border-transparent',
         )}
@@ -515,6 +518,7 @@ function MarkdownDocView({
 
               <PopoverContent
                 align="end"
+                positionMethod="fixed"
                 className="flex w-[288px] flex-col gap-2.5 p-3"
               >
                 <ReaderSettingsRows
@@ -604,21 +608,38 @@ function MarkdownDocView({
 
       {/* Painted --background desk wrapper so mix-blend-mode cursor inverts cleanly over margins.
           Below 640px: edge-to-edge sheet with 20px horizontal gutters.
-          At sm+: crisp 0px bordered paper sheet (Normal 794px | Wide 900px). */}
-      <div className="mx-auto w-full max-w-[1360px] bg-[var(--background)] px-0 pt-0 pb-[72px] sm:px-6 sm:pt-7 sm:pb-24 lg:pr-24 xl:px-6">
+          Normal: crisp 0px bordered 794px paper sheet on desk.
+          Wide: full-width white sheet (capped at 1600px on ultrawide screens) with a centered 720px prose measure. */}
+      <div
+        className={cn(
+          'mx-auto w-full bg-[var(--background)]',
+          sheetWidth === 'wide'
+            ? 'px-0 py-0'
+            : 'max-w-[1360px] px-0 pt-0 pb-[72px] sm:px-6 sm:pt-7 sm:pb-24 lg:pr-24 xl:px-6',
+        )}
+      >
         <main
           data-width={sheetWidth}
           className={cn(
-            'mx-auto w-full bg-[var(--card)] px-5 pt-7 pb-14 transition-[max-width] duration-200 sm:rounded-none sm:border sm:border-[var(--border)] sm:px-[60px] sm:pt-[76px] sm:pb-[76px] sm:shadow-[var(--sheet-shadow)] md:px-[84px]',
-            sheetWidth === 'wide' ? 'sm:max-w-[900px]' : 'sm:max-w-[794px]',
+            'mx-auto w-full bg-[var(--card)] pt-7 pb-14 transition-[max-width,padding] duration-200 sm:rounded-none sm:pt-[76px] sm:pb-[88px]',
+            sheetWidth === 'wide'
+              ? cn(
+                  'max-w-[1600px] px-5 sm:px-10 md:px-16 min-[1600px]:border-x min-[1600px]:border-[var(--border)]',
+                  embedded
+                    ? 'min-h-full'
+                    : 'min-h-[calc(100vh-54px)] lg:px-24',
+                )
+              : 'px-5 sm:max-w-[794px] sm:border sm:border-[var(--border)] sm:px-[60px] sm:pb-[76px] sm:shadow-[var(--sheet-shadow)] md:px-[84px]',
           )}
         >
-          <article>
+          <article
+            style={{ '--doc-scale': String(docScale) } as React.CSSProperties}
+          >
             <header
               data-cursor-selectable="true"
               className="mb-12 flex flex-col items-center pt-1 text-center sm:mb-14"
             >
-              <div className="mb-5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 font-[family-name:var(--font-ui)] text-[11px] uppercase tracking-[0.06em] text-[var(--faint)]">
+              <div className="mb-5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 font-[family-name:var(--font-ui)] text-[calc(11px*var(--doc-scale,1))] uppercase tracking-[0.06em] text-[var(--faint)]">
                 {doc.status !== 'public' ? (
                   <StatusBadge status={doc.status} showLock />
                 ) : null}
@@ -630,31 +651,23 @@ function MarkdownDocView({
 
               <h1
                 className={cn(
-                  'm-0 max-w-[600px] text-balance font-serif text-[30px] font-normal leading-[1.12] tracking-[-0.02em] text-[var(--heading)] sm:text-4xl',
+                  'm-0 text-balance font-serif text-[calc(1.875rem*var(--doc-scale,1))] font-normal leading-[1.12] tracking-[-0.02em] text-[var(--heading)] sm:text-[calc(2.25rem*var(--doc-scale,1))]',
+                  sheetWidth === 'wide' ? 'max-w-[720px]' : 'max-w-[600px]',
                   doc.description && 'mb-4',
                 )}
-                style={
-                  sizeDelta !== 0
-                    ? {
-                        fontSize: `calc(var(--text-4xl, 2.25rem) * ${docScale})`,
-                      }
-                    : undefined
-                }
               >
                 {doc.title}
               </h1>
 
               {doc.description ? (
                 <p
-                  className="m-0 max-w-[420px] text-balance font-[family-name:var(--font-prose)] text-sm leading-[1.85] text-[var(--muted-foreground)]"
+                  className={cn(
+                    'm-0 text-balance font-[family-name:var(--font-prose)] text-[calc(0.875rem*var(--doc-scale,1))] leading-[1.85] text-[var(--muted-foreground)]',
+                    sheetWidth === 'wide' ? 'max-w-[540px]' : 'max-w-[420px]',
+                  )}
                   style={{
                     fontVariationSettings:
                       "'FLAR' var(--commissioner-flar), 'VOLM' var(--commissioner-volm)",
-                    ...(sizeDelta !== 0
-                      ? {
-                          fontSize: `calc(var(--text-sm, 0.875rem) * ${docScale})`,
-                        }
-                      : {}),
                   }}
                 >
                   {doc.description}
@@ -748,7 +761,7 @@ function MarkdownDocView({
                   }}
                 >
                   <span>
-                    Switch to {sheetWidth === 'wide' ? 'Normal (794px)' : 'Wide (900px)'} width
+                    Switch to {sheetWidth === 'wide' ? 'Normal (794px sheet)' : 'Wide (full width)'} width
                   </span>
                   <CommandShortcut>Width</CommandShortcut>
                 </CommandItem>

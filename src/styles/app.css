@@ -332,9 +332,10 @@ html.dark .docs-block-cursor[data-state='danger'] {
   }
 }
 
-/* CodeCard (strict 0px, Iosevka 13px, tabular line numbers, grayscale-at-rest -> 2.2s bloom on hover/copy) */
+/* CodeCard (strict 0px, Iosevka 12.5px scaled by --doc-scale, tabular line numbers, grayscale-at-rest -> 2.2s bloom on hover/copy) */
 .code-card {
-  margin: 1.75rem 0;
+  margin-top: 1.75rem;
+  margin-bottom: 1.75rem;
   border: 1px solid var(--border);
   border-radius: 0;
   overflow: hidden;
@@ -346,15 +347,28 @@ html.dark .docs-block-cursor[data-state='danger'] {
   padding: 14px 0;
   overflow-x: auto;
   font-family: var(--font-code);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--doc-scale, 1));
   line-height: 1.6;
   color: var(--foreground);
 }
 
 .code-card .code-line {
   display: grid;
-  grid-template-columns: 42px 1fr;
+  grid-template-columns: calc(42px * var(--doc-scale, 1)) 1fr;
   padding: 0 16px 0 0;
+}
+
+.doc-prose .code-card [data-slot='code-block-meta'] {
+  font-size: calc(10.5px * var(--doc-scale, 1));
+}
+
+.doc-prose .code-card [data-slot='code-block-language'],
+.doc-prose .code-card [data-slot='code-block-footer'] {
+  font-size: calc(9.5px * var(--doc-scale, 1));
+}
+
+.doc-prose .code-card [data-slot='code-block-copy'] {
+  font-size: calc(10px * var(--doc-scale, 1));
 }
 
 .code-card .code-ln {
@@ -465,7 +479,8 @@ html.dark .docs-block-cursor[data-state='danger'] {
 /* Technical figure frame + Making Software-style centered #fef9c3 hover popover (one of 2 allowed radii: 6px) */
 .doc-figure {
   position: relative;
-  margin: 2rem 0;
+  margin-top: 2rem;
+  margin-bottom: 2rem;
   padding: 12px 0;
   border-radius: 0;
   background: transparent;
@@ -509,7 +524,7 @@ html.dark .docs-block-cursor[data-state='danger'] {
   color: var(--popover-yellow-ink);
   padding: 2px 8px;
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: calc(11px * var(--doc-scale, 1));
   line-height: 1.45;
   box-shadow: 0 2px 8px rgba(10, 10, 10, 0.08);
   transition:
@@ -621,6 +636,7 @@ html.dark .docs-block-cursor[data-state='danger'] {
 .doc-prose {
   @apply text-sm leading-[1.95];
   --prose-measure: 520px;
+  --media-measure: 100%;
   color: var(--foreground);
   font-family: var(--font-prose);
   font-variation-settings:
@@ -631,12 +647,21 @@ html.dark .docs-block-cursor[data-state='danger'] {
 }
 
 [data-width='wide'] .doc-prose {
-  --prose-measure: 640px;
+  --prose-measure: 720px;
+  --media-measure: 960px;
 }
 
 /* Narrow centered prose column inside the paper sheet; code, figures & tables break wider */
 .doc-prose > :not(.code-card):not(pre):not(.doc-figure):not(.table-wrap) {
   max-width: var(--prose-measure, 520px);
+  margin-inline: auto;
+}
+
+.doc-prose > .code-card,
+.doc-prose > pre,
+.doc-prose > .doc-figure,
+.doc-prose > .table-wrap {
+  max-width: var(--media-measure, 100%);
   margin-inline: auto;
 }
 
@@ -777,7 +802,8 @@ html.dark .docs-block-cursor[data-state='danger'] {
 
 /* Sharp 0px hairline tables */
 .doc-prose .table-wrap {
-  margin: 1.75rem 0;
+  margin-top: 1.75rem;
+  margin-bottom: 1.75rem;
   border: 1px solid var(--border);
   border-radius: 0;
   overflow-x: auto;
@@ -788,7 +814,7 @@ html.dark .docs-block-cursor[data-state='danger'] {
   width: 100%;
   border-collapse: collapse;
   font-family: var(--font-ui-sans);
-  font-size: 13px;
+  font-size: calc(13px * var(--doc-scale, 1));
   line-height: 1.6;
   margin: 0;
 }
@@ -798,7 +824,7 @@ html.dark .docs-block-cursor[data-state='danger'] {
   padding: 10px 12px;
   background: var(--surface);
   font-family: var(--font-ui);
-  font-size: 10px;
+  font-size: calc(10px * var(--doc-scale, 1));
   font-weight: 400;
   letter-spacing: 0.05em;
   text-transform: uppercase;
