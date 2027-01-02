@@ -607,20 +607,25 @@ function MarkdownDocView({
           At sm+: crisp 0px bordered paper sheet (Normal 794px | Wide 900px). */}
       <div className="mx-auto w-full max-w-[1360px] bg-[var(--background)] px-0 pt-0 pb-[72px] sm:px-6 sm:pt-7 sm:pb-24 lg:pr-24 xl:px-6">
         <main
+          data-width={sheetWidth}
           className={cn(
-            'mx-auto w-full bg-[var(--card)] px-5 pt-5 pb-14 transition-[max-width] duration-200 sm:rounded-none sm:border sm:border-[var(--border)] sm:px-[60px] sm:pt-[56px] sm:pb-[68px] sm:shadow-[var(--sheet-shadow)] md:px-[84px]',
+            'mx-auto w-full bg-[var(--card)] px-5 pt-7 pb-14 transition-[max-width] duration-200 sm:rounded-none sm:border sm:border-[var(--border)] sm:px-[60px] sm:pt-[76px] sm:pb-[76px] sm:shadow-[var(--sheet-shadow)] md:px-[84px]',
             sheetWidth === 'wide' ? 'sm:max-w-[900px]' : 'sm:max-w-[794px]',
           )}
         >
           <article>
             <header
               data-cursor-selectable="true"
-              className="mb-9 flex flex-col items-center pt-3 text-center sm:mb-11"
+              className="mb-12 flex flex-col items-center pt-1 text-center sm:mb-14"
             >
               <div className="mb-5 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 font-[family-name:var(--font-ui)] text-[11px] uppercase tracking-[0.06em] text-[var(--faint)]">
-                <StatusBadge status={doc.status} showLock />
-                {doc.date ? <span>{doc.date}</span> : null}
-                <span>· {readingMinutes} min read</span>
+                {doc.status !== 'public' ? (
+                  <StatusBadge status={doc.status} showLock />
+                ) : null}
+                <span>
+                  {doc.date ? `${doc.date} · ` : ''}
+                  {readingMinutes} min read
+                </span>
               </div>
 
               <h1
@@ -641,7 +646,7 @@ function MarkdownDocView({
 
               {doc.description ? (
                 <p
-                  className="m-0 max-w-[500px] text-balance font-[family-name:var(--font-prose)] text-sm leading-[1.85] text-[var(--muted-foreground)]"
+                  className="m-0 max-w-[420px] text-balance font-[family-name:var(--font-prose)] text-sm leading-[1.85] text-[var(--muted-foreground)]"
                   style={{
                     fontVariationSettings:
                       "'FLAR' var(--commissioner-flar), 'VOLM' var(--commissioner-volm)",
@@ -658,7 +663,7 @@ function MarkdownDocView({
 
               <div
                 aria-hidden="true"
-                className="mt-8 flex items-center justify-center gap-[3px]"
+                className="mt-7 flex items-center justify-center gap-[3px]"
               >
                 <span className="h-px w-1.5 bg-[var(--border-strong)]" />
                 <span className="h-px w-1.5 bg-[var(--border-strong)]" />
@@ -678,7 +683,7 @@ function MarkdownDocView({
         </main>
       </div>
 
-      {/* Desktop Vernier ruler (>= 1024px) + mobile/tablet 2px top bar & 44×44px outline button (< 1024px) */}
+      {/* Desktop Vernier ruler (>= 1024px) + mobile/tablet 2px top scroll progress bar (< 1024px) */}
       {!embedded ? (
         <VernierScrollbar
           sections={sections}
@@ -1170,7 +1175,7 @@ function AssetDocView({
 
         {activeTab === 'notes' && hasNotes ? (
           <div className="h-full overflow-auto bg-[var(--background)] px-0 pt-0 pb-16 sm:p-8">
-            <div className="mx-auto w-full max-w-[794px] bg-[var(--card)] px-5 py-6 sm:rounded-none sm:border sm:border-[var(--border)] sm:px-[60px] sm:py-[56px] sm:shadow-[var(--sheet-shadow)] md:px-[84px]">
+            <div className="mx-auto w-full max-w-[794px] bg-[var(--card)] px-5 py-7 sm:rounded-none sm:border sm:border-[var(--border)] sm:px-[60px] sm:py-[76px] sm:shadow-[var(--sheet-shadow)] md:px-[84px]">
               <MarkdownRenderer
                 content={doc.content}
                 onCodeCopy={playClick}
