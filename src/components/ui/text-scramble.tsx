@@ -1,15 +1,26 @@
 import { useEffect, useState } from 'react'
 
-const SCRAMBLE_CHARS =
-  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+const UPPER_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
+const LOWER_CHARS = 'abcdefghijkmnopqrstuvwxyz'
+const DIGIT_CHARS = '0123456789'
+
+function pickReplacement(ch: string): string {
+  if (ch >= 'A' && ch <= 'Z') {
+    return UPPER_CHARS[Math.floor(Math.random() * UPPER_CHARS.length)]!
+  }
+  if (ch >= 'a' && ch <= 'z') {
+    return LOWER_CHARS[Math.floor(Math.random() * LOWER_CHARS.length)]!
+  }
+  if (ch >= '0' && ch <= '9') {
+    return DIGIT_CHARS[Math.floor(Math.random() * DIGIT_CHARS.length)]!
+  }
+  return ch
+}
 
 function scrambleSeed(target: string): string {
   let out = ''
   for (let i = 0; i < target.length; i++) {
-    out +=
-      target[i] === ' '
-        ? ' '
-        : SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)]
+    out += pickReplacement(target[i]!)
   }
   return out
 }
@@ -62,13 +73,10 @@ export function TextScramble({
         let out = ''
         for (let i = 0; i < text.length; i++) {
           const ch = text[i]!
-          if (ch === ' ') {
-            out += ' '
-          } else if (progress * text.length > i) {
+          if (progress * text.length > i) {
             out += ch
           } else {
-            out +=
-              SCRAMBLE_CHARS[Math.floor(Math.random() * SCRAMBLE_CHARS.length)]
+            out += pickReplacement(ch)
           }
         }
         setDisplay(out)

@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { ScrollProgress } from '~/components/ui/scroll-progress'
+import { unlockAudioEngine } from '~/lib/sound-engine'
 import { cn } from '~/lib/utils'
 
 export interface VernierSection {
@@ -585,6 +586,7 @@ export function VernierScrollbar({
       if (event.button !== 0) return
       if ((event.target as HTMLElement | null)?.closest('a')) return
       event.preventDefault()
+      unlockAudioEngine()
       draggingRef.current = true
       event.currentTarget.setPointerCapture(event.pointerId)
       const tickIndex = tickIndexFromClientY(event.clientY)

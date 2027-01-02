@@ -514,7 +514,7 @@ html.dark .docs-block-cursor[data-state='danger'] {
   transform: translate(-50%, 4px);
   opacity: 0;
   z-index: 20;
-  max-width: min(92%, 440px);
+  max-width: min(94%, 520px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -522,9 +522,9 @@ html.dark .docs-block-cursor[data-state='danger'] {
   background: var(--popover-yellow);
   border: 1px solid var(--popover-yellow-border);
   color: var(--popover-yellow-ink);
-  padding: 2px 8px;
+  padding: 3px 10px;
   font-family: var(--font-display);
-  font-size: calc(11px * var(--doc-scale, 1));
+  font-size: max(12px, calc(13px * var(--doc-scale, 1)));
   line-height: 1.45;
   box-shadow: 0 2px 8px rgba(10, 10, 10, 0.08);
   transition:
@@ -600,11 +600,12 @@ html.dark .docs-block-cursor[data-state='danger'] {
 .lb-cap {
   text-align: center;
   max-width: 680px;
+  padding-inline: 12px;
   color: var(--heading);
   font-family: var(--font-display);
   font-size: 14px;
   line-height: 1.45;
-  filter: blur(4px) contrast(175%);
+  filter: blur(4px);
   opacity: 0;
   transform: scale(0.97) translateY(4px);
   transition:
@@ -614,13 +615,13 @@ html.dark .docs-block-cursor[data-state='danger'] {
 }
 
 .lb-overlay.is-open .lb-cap {
-  filter: blur(0) contrast(100%);
+  filter: none;
   opacity: 1;
   transform: scale(1) translateY(0);
   transition:
-    filter 360ms 300ms steps(7, end),
-    opacity 320ms 300ms var(--ease-portfolio),
-    transform 340ms 300ms var(--ease-portfolio);
+    filter 280ms 260ms var(--ease-portfolio),
+    opacity 280ms 260ms var(--ease-portfolio),
+    transform 300ms 260ms var(--ease-portfolio);
 }
 
 @media (prefers-reduced-motion: reduce) {

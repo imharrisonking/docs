@@ -12,10 +12,16 @@ const TINY_WAV_URI = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEA'
 
 class FakeAudioContext {
   state: AudioContextState = 'suspended'
+  currentTime = 1.25
   destination = {} as AudioDestinationNode
   resumeCalls = 0
   decodeCalls = 0
-  startedBuffers: Array<{ buffer: AudioBuffer; volume?: number }> = []
+  closeCalls = 0
+  startedBuffers: Array<{
+    buffer: AudioBuffer
+    volume?: number
+    startWhen?: number
+  }> = []
   allowResume = true
 
   resume = vi.fn(async () => {
@@ -25,6 +31,11 @@ class FakeAudioContext {
     } else {
       await new Promise(() => {})
     }
+  })
+
+  close = vi.fn(async () => {
+    this.closeCalls += 1
+    this.state = 'closed'
   })
 
   createBuffer = vi.fn(
@@ -48,11 +59,12 @@ class FakeAudioContext {
           connectedGain = node as { gain: { value: number } }
         }
       }),
-      start: vi.fn(() => {
+      start: vi.fn((when?: number) => {
         if (source.buffer) {
           this.startedBuffers.push({
             buffer: source.buffer,
             volume: connectedGain?.gain.value,
+            startWhen: when,
           })
         }
       }),
@@ -229,6 +241,44 @@ describe('sound-engine', () => {
 
     expect(offlineDecode).toHaveBeenCalledTimes(1)
     expect(fakeCtx.decodeCalls).toBe(0)
+  })
+
+  it('applies a 25 ms cold-wakeup lead-in when starting right after resuming a suspended context', async () => {
+    await playSound(TINY_WAV_URI, { volume: 0.5 })
+    const played = fakeCtx.startedBuffers.at(-1)
+    expect(played?.startWhen).toBeCloseTo(1.275)
+  })
+
+  it('discards a stalled AudioContext after resume timeout so the next gesture gets a fresh context', async () => {
+    vi.useFakeTimers()
+    try {
+      const contexts: FakeAudioContext[] = []
+      vi.stubGlobal('window', {
+        AudioContext: function () {
+          const ctx = new FakeAudioContext()
+          ctx.allowResume = contexts.length > 0
+          contexts.push(ctx)
+          return ctx
+        } as unknown as typeof AudioContext,
+        setTimeout: globalThis.setTimeout.bind(globalThis),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })
+
+      const firstPromise = playSound(TINY_WAV_URI, { volume: 0.5 })
+      await vi.advanceTimersByTimeAsync(450)
+      await firstPromise
+
+      expect(contexts).toHaveLength(1)
+      expect(contexts[0]!.closeCalls).toBe(1)
+
+      // Next click must allocate a fresh AudioContext and succeed.
+      await playSound(TINY_WAV_URI, { volume: 0.5 })
+      expect(contexts).toHaveLength(2)
+      expect(contexts[1]!.startedBuffers).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('stores valid RIFF and data chunk sizes in click-soft.ts WAV header', () => {

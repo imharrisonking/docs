@@ -1,4 +1,7 @@
-import { getAudioContext, hasWebAudioSupport } from '~/lib/sound-engine'
+import {
+  getExistingAudioContext,
+  hasWebAudioSupport,
+} from '~/lib/sound-engine'
 
 export type ClickWheelPreset = 'iphone' | 'ipod' | 'soft'
 
@@ -113,7 +116,6 @@ export const CLICK_WHEEL_PRESETS: Record<ClickWheelPreset, PresetProfile> = {
 const NOISE_BUFFER_SECONDS = 0.06
 const NOISE_SLICE_SECONDS = 0.015
 const MIN_EXP_GAIN = 0.0001
-const RESUME_FRESHNESS_MS = 80
 
 const noiseBufferCache = new WeakMap<AudioContext, AudioBuffer>()
 
@@ -282,6 +284,9 @@ function scheduleClickWheelTick(
 /**
  * Synthesizes and plays a single classic iPhone picker / iPod click-wheel detent tick
  * directly via the shared Web Audio API `AudioContext` (zero audio files, zero decode lag).
+ *
+ * Intentionally never instantiates or resumes an `AudioContext` on passive hover so
+ * Safari never ends up with a pre-gesture locked context before the user's first click.
  */
 export function playClickWheelTick(options: ClickWheelTickOptions = {}): void {
   if (!hasWebAudioSupport()) {
@@ -290,29 +295,11 @@ export function playClickWheelTick(options: ClickWheelTickOptions = {}): void {
   if ((options.volume ?? 0.35) <= 0) return
 
   try {
-    const ctx = getAudioContext()
-    if (ctx.state === 'running') {
-      scheduleClickWheelTick(ctx, options)
+    const ctx = getExistingAudioContext()
+    if (!ctx || ctx.state !== 'running') {
       return
     }
-
-    if (ctx.state !== 'closed') {
-      const triggeredAt =
-        typeof performance !== 'undefined' ? performance.now() : Date.now()
-      void ctx
-        .resume()
-        .then(() => {
-          const nowMs =
-            typeof performance !== 'undefined' ? performance.now() : Date.now()
-          // Drop stale pre-gesture hover ticks so the first click never bursts queued audio.
-          if (ctx.state === 'running' && nowMs - triggeredAt <= RESUME_FRESHNESS_MS) {
-            scheduleClickWheelTick(ctx, options)
-          }
-        })
-        .catch(() => {
-          // Silently ignore autoplay-restricted contexts.
-        })
-    }
+    scheduleClickWheelTick(ctx, options)
   } catch {
     // Silently ignore Web Audio errors in restricted environments.
   }

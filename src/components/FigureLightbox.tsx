@@ -27,6 +27,7 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
   const [renderedFigure, setRenderedFigure] = useState<LightboxFigure | null>(
     figure,
   )
+  const [visible, setVisible] = useState(false)
   const closeBtnRef = useRef<HTMLButtonElement | null>(null)
   const previouslyFocusedRef = useRef<HTMLElement | null>(null)
   const isOpen = figure !== null
@@ -34,8 +35,12 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
   useEffect(() => {
     if (figure) {
       setRenderedFigure(figure)
-      return
+      const frame = window.requestAnimationFrame(() => {
+        setVisible(true)
+      })
+      return () => window.cancelAnimationFrame(frame)
     }
+    setVisible(false)
     const timer = window.setTimeout(() => {
       setRenderedFigure(null)
     }, 240)
@@ -93,7 +98,7 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
-      className={cn('lb-overlay', isOpen && 'is-open')}
+      className={cn('lb-overlay', visible && isOpen && 'is-open')}
     >
       <button
         ref={closeBtnRef}
@@ -119,10 +124,11 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
         <p className="lb-cap m-0">
           <em className="mr-1.5 italic">fig {renderedFigure.index}.</em>
           <TextScramble
+            key={`${renderedFigure.index}-${renderedFigure.src}`}
             text={captionText}
-            trigger={isOpen}
-            delayMs={300}
-            durationSec={0.56}
+            trigger={visible && isOpen}
+            delayMs={260}
+            durationSec={0.52}
             speedSec={0.032}
           />
         </p>
