@@ -142,9 +142,8 @@ describe('sound-engine', () => {
     await expect(promise).rejects.toThrow('AudioContext blocked')
   })
 
-  it('reuses a gesture-primed HTMLAudioElement when Web Audio decodeAudioData fails outside a gesture', async () => {
-    let inUserGesture = false
-    const audiblePlays: Array<{
+  it('falls back to HTMLAudioElement with ownership tokens so older stops cannot silence newer plays', async () => {
+    const plays: Array<{
       src: string
       volume: number
       playbackRate: number
@@ -160,56 +159,76 @@ describe('sound-engine', () => {
       playbackRate = 1
       currentTime = 0
       onended: (() => void) | null = null
-      unlocked = false
       pause = pauseMock
       constructor(src: string) {
         this.src = src
         created.push(this)
       }
       play = vi.fn(() => {
-        // Mirror Safari: an Audio element may only start outside a gesture if
-        // this exact instance was already unlocked inside a prior user gesture.
-        if (!inUserGesture && !this.unlocked) {
-          return Promise.reject(new Error('NotAllowedError'))
-        }
-        this.unlocked = true
-        if (!this.muted) {
-          audiblePlays.push({
-            src: this.src,
-            volume: this.volume,
-            playbackRate: this.playbackRate,
-          })
-        }
+        plays.push({
+          src: this.src,
+          volume: this.volume,
+          playbackRate: this.playbackRate,
+        })
         return Promise.resolve()
       })
     }
     vi.stubGlobal('Audio', FakeAudio)
 
-    // Simulate Safari rejecting Web Audio decodeAudioData for this asset both
-    // during gesture preload and during subsequent playback.
     fakeCtx.decodeAudioData.mockRejectedValue(new Error('EncodingError'))
-
-    // Register URI and run unlockAudioEngine inside a simulated user gesture.
     installAudioUnlock([TINY_WAV_URI])
-    inUserGesture = true
     unlockAudioEngine()
-    inUserGesture = false
-    await Promise.resolve()
 
-    // Trigger playback asynchronously outside a user gesture.
-    const playback = await playSound(TINY_WAV_URI, {
+    // Ensure gesture unlock does not eagerly fire HTMLAudioElement.play()
+    expect(plays).toHaveLength(0)
+
+    const first = await playSound(TINY_WAV_URI, {
       volume: 0.4,
+      playbackRate: 1.0,
+    })
+    const second = await playSound(TINY_WAV_URI, {
+      volume: 0.6,
       playbackRate: 1.34,
     })
 
-    // Must reuse the single gesture-primed element rather than creating a fresh unblessed one.
     expect(created).toHaveLength(1)
-    expect(audiblePlays).toEqual([
-      { src: TINY_WAV_URI, volume: 0.4, playbackRate: 1.34 },
+    expect(plays).toEqual([
+      { src: TINY_WAV_URI, volume: 0.4, playbackRate: 1.0 },
+      { src: TINY_WAV_URI, volume: 0.6, playbackRate: 1.34 },
     ])
 
-    playback.stop()
-    expect(pauseMock).toHaveBeenCalled()
+    pauseMock.mockClear()
+    // Stopping the stale handle must NOT pause the newer playback on the shared element.
+    first.stop()
+    expect(pauseMock).not.toHaveBeenCalled()
+
+    // Stopping the active handle DOES pause it.
+    second.stop()
+    expect(pauseMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('pre-decodes registered sounds via OfflineAudioContext without creating a live AudioContext', async () => {
+    const offlineDecode = vi.fn(async () => ({ duration: 0.03, length: 1200 }) as AudioBuffer)
+    class FakeOfflineAudioContext {
+      decodeAudioData = offlineDecode
+    }
+    vi.stubGlobal('window', {
+      AudioContext: function () {
+        return fakeCtx
+      } as unknown as typeof AudioContext,
+      OfflineAudioContext:
+        FakeOfflineAudioContext as unknown as typeof OfflineAudioContext,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })
+
+    installAudioUnlock([TINY_WAV_URI])
+    await Promise.resolve()
+    await Promise.resolve()
+
+    expect(offlineDecode).toHaveBeenCalledTimes(1)
+    expect(fakeCtx.decodeCalls).toBe(0)
   })
 
   it('stores valid RIFF and data chunk sizes in click-soft.ts WAV header', () => {

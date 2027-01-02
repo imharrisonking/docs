@@ -26,12 +26,12 @@ export const DEFAULT_DOC_SOUND_VOLUME = 0.7
 export const LIGHTBOX_OPEN_RATE = 1.0
 export const LIGHTBOX_CLOSE_RATE = 1.34
 
-const BASE_MENU_SWITCH_VOLUME = 0.45
-const BASE_CLICK_VOLUME = 0.55
+const BASE_MENU_SWITCH_VOLUME = 0.52
+const BASE_CLICK_VOLUME = 0.9
 const BASE_BOOK_FLIP_VOLUME = 0.85
 const BASE_BOOK_FLIP_BACK_VOLUME = 0.72
 const BASE_ZOOM_VOLUME = 0.78
-const BASE_TICK_VOLUME = 0.35
+const BASE_TICK_VOLUME = 0.5
 const MIN_TICK_INTERVAL_MS = 24
 
 const ALL_DOC_SOUND_URIS = [
@@ -147,7 +147,6 @@ export function useDocSounds(enabled: boolean) {
       volume: number,
       playbackRate = 1.0,
     ) => {
-      if (!hasWebAudioSupport()) return
       const seq = (channelSeqRef.current[channel] += 1)
       activeChannelRef.current[channel]?.stop()
       activeChannelRef.current[channel] = undefined
@@ -203,14 +202,14 @@ export function useDocSounds(enabled: boolean) {
   )
 
   const playBookFlip = useCallback(() => {
-    if (!enabled || !hasWebAudioSupport()) return
+    if (!enabled) return
     void playSound(bookFlip2Sound.dataUri, { volume: bookFlipVolume }).catch(
       () => {},
     )
   }, [enabled, bookFlipVolume])
 
   const playBookFlipBack = useCallback(() => {
-    if (!enabled || !hasWebAudioSupport()) return
+    if (!enabled) return
     void playSound(bookFlip3Sound.dataUri, {
       volume: bookFlipBackVolume,
     }).catch(() => {})

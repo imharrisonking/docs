@@ -593,9 +593,9 @@ function StudioPage() {
 
   async function handleCopyValue(field: string, value: string) {
     unlockAudioEngine()
+    playClick()
     try {
       await navigator.clipboard.writeText(value)
-      playClick()
       setCopiedField(field)
       window.setTimeout(() => {
         setCopiedField((cur) => (cur === field ? null : cur))

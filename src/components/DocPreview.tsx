@@ -247,9 +247,9 @@ function MarkdownDocView({
 
   const handleCopyMarkdown = useCallback(async () => {
     unlockAudioEngine()
+    playClick()
     try {
       await navigator.clipboard.writeText(doc.content)
-      playClick()
       if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
       setCopiedMd(true)
       copyTimerRef.current = window.setTimeout(() => {
@@ -1200,11 +1200,11 @@ function ImageAssetView({
   async function copySvg() {
     if (doc.assetFormat !== 'svg') return
     unlockAudioEngine()
+    playClick()
     try {
       const response = await fetch(src, { credentials: 'same-origin' })
       if (!response.ok) throw new Error('Unable to fetch SVG')
       await navigator.clipboard.writeText(await response.text())
-      playClick()
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1800)
     } catch {
