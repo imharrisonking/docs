@@ -49,13 +49,20 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
 
   useEffect(() => {
     if (!isOpen) return
-    previouslyFocusedRef.current =
+    const active =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null
+    let openedViaKeyboard = false
+    try {
+      openedViaKeyboard = Boolean(active?.matches(':focus-visible'))
+    } catch {
+      openedViaKeyboard = false
+    }
+    previouslyFocusedRef.current = openedViaKeyboard ? active : null
 
     const frame = window.requestAnimationFrame(() => {
-      closeBtnRef.current?.focus()
+      closeBtnRef.current?.focus({ preventScroll: true })
     })
 
     function onKeyDown(event: KeyboardEvent) {
@@ -65,7 +72,7 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
       } else if (event.key === 'Tab') {
         // Keep keyboard focus trapped inside the lightbox modal.
         event.preventDefault()
-        closeBtnRef.current?.focus()
+        closeBtnRef.current?.focus({ preventScroll: true })
       }
     }
 
@@ -76,7 +83,9 @@ export function FigureLightbox({ figure, onClose }: FigureLightboxProps) {
       const prev = previouslyFocusedRef.current
       previouslyFocusedRef.current = null
       if (prev && prev.isConnected) {
-        prev.focus()
+        prev.focus({ preventScroll: true })
+      } else if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur()
       }
     }
   }, [isOpen, onClose])

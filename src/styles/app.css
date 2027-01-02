@@ -497,7 +497,7 @@ html.dark .docs-block-cursor[data-state='danger'] {
 }
 
 .doc-figure:hover,
-.doc-figure:focus-within {
+.doc-figure:focus-visible {
   border-color: var(--fig-hover-border);
 }
 
@@ -539,7 +539,7 @@ html.dark .docs-block-cursor[data-state='danger'] {
 }
 
 .doc-figure:hover .doc-figure-popover,
-.doc-figure:focus-within .doc-figure-popover {
+.doc-figure:focus-visible .doc-figure-popover {
   opacity: 1;
   transform: translate(-50%, 0);
 }
